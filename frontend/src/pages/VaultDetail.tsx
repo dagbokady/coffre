@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { mutate, useApi, useRefs, type Allocation, type Projections, type Vault } from "../api";
+import { Icon } from "../components/Icon";
 import { AmountField, Chips, Empty, PageHeader, Progress, Segmented, Sheet, useToast } from "../components/ui";
 import { dateLabel, fcfa, parseAmount, pct, VAULT_STATUS } from "../format";
 import { VaultForm } from "./Vaults";
+import { useMoney } from "../privacy";
 
 function FundSheet({ open, onClose, vault, onDone }: { open: boolean; onClose: () => void; vault: Vault; onDone: (msg: string) => void }) {
   const { pockets } = useRefs();
@@ -112,6 +114,7 @@ function FundSheet({ open, onClose, vault, onDone }: { open: boolean; onClose: (
 }
 
 export default function VaultDetail() {
+  const { fcfa, short } = useMoney();
   const { id } = useParams();
   const nav = useNavigate();
   const { data: v, error } = useApi<Vault>(`/vaults/${id}`);
@@ -122,7 +125,7 @@ export default function VaultDetail() {
   const [editing, setEditing] = useState(false);
   const toast = useToast();
 
-  if (error) return <Empty icon="🔍" title="Coffre introuvable" />;
+  if (error) return <Empty icon="search" title="Coffre introuvable" />;
   if (!v) return <div className="loading">Chargement…</div>;
 
   const st = VAULT_STATUS[v.status];
@@ -142,11 +145,16 @@ export default function VaultDetail() {
   return (
     <>
       <PageHeader
-        title={`${v.icon} ${v.name}`}
+        title={
+          <span className="title-icon">
+            <Icon name={v.icon} size={26} />
+            {v.name}
+          </span>
+        }
         back="/coffres"
         right={
           <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Modifier">
-            ✎
+            <Icon name="ui-edit" size={20} />
           </button>
         }
       />

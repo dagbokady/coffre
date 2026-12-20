@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { mutate, useApi, useRefs, type Budget as BudgetT, type MonthSummary } from "../api";
+import { Icon } from "../components/Icon";
 import { Empty, Gauge, PageHeader, Sheet, useToast } from "../components/ui";
 import { currentMonth, fcfa, monthLabel, parseAmount, pct, shiftMonth, short } from "../format";
+import { useMoney } from "../privacy";
 
 function BudgetEditor({ open, onClose, month, budget, onSaved }: { open: boolean; onClose: () => void; month: string; budget?: BudgetT; onSaved: () => void }) {
   const { categories } = useRefs();
@@ -45,8 +47,9 @@ function BudgetEditor({ open, onClose, month, budget, onSaved }: { open: boolean
         <div className="budget-edit">
           {expenseCats.map((c) => (
             <label key={c.id} className="budget-line">
-              <span>
-                {c.icon} {c.name}
+              <span className="chip-icon">
+                <Icon name={c.icon} size={20} />
+                {c.name}
               </span>
               <input
                 inputMode="decimal"
@@ -69,6 +72,7 @@ function BudgetEditor({ open, onClose, month, budget, onSaved }: { open: boolean
 }
 
 export default function Budget() {
+  const { fcfa, short } = useMoney();
   const [month, setMonth] = useState(currentMonth());
   const { data } = useApi<BudgetT>(`/budgets/${month}`);
   const { categoryById } = useRefs();
@@ -106,16 +110,16 @@ export default function Budget() {
       />
       <div className="month-nav">
         <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mois précédent">
-          ‹
+          <Icon name="ui-back" size={20} />
         </button>
         <b>{monthLabel(month)}</b>
         <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Mois suivant">
-          ›
+          <Icon name="ui-next" size={20} />
         </button>
       </div>
 
       {data && data.envelopes.length === 0 && (
-        <Empty icon="✉️" title="Pas encore de budget ce mois-ci">
+        <Empty icon="envelope" title="Pas encore de budget ce mois-ci">
           Répartis ton mois en enveloppes : transport, nourriture… Chaque dépense vide l'enveloppe correspondante.
           <div className="row-btns">
             <button className="btn primary" onClick={() => setEditing(true)}>
@@ -145,7 +149,7 @@ export default function Budget() {
             {isCurrent && (
               <div className="muted small">
                 {pct(ratio)} du budget utilisé · {pct(elapsed)} du mois écoulé{" "}
-                {ratio > elapsed + 0.1 ? "— tu dépenses plus vite que prévu" : ratio < elapsed - 0.1 ? "— bien maîtrisé 👌" : ""}
+                {ratio > elapsed + 0.1 ? "— tu dépenses plus vite que prévu" : ratio < elapsed - 0.1 ? "— bien maîtrisé" : ""}
               </div>
             )}
           </div>
@@ -156,8 +160,9 @@ export default function Budget() {
               return (
                 <div className={`card envelope ${e.level}`} key={e.category_id}>
                   <div className="spread">
-                    <b>
-                      {c?.icon} {c?.name}
+                    <b className="chip-icon">
+                      <Icon name={c?.icon} size={20} />
+                      {c?.name}
                     </b>
                     <span className={e.remaining < 0 ? "bad" : ""}>
                       {e.remaining < 0 ? `−${short(-e.remaining)} dépassé` : `${short(e.remaining)} restant`}

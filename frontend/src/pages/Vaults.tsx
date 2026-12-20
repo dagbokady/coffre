@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { mutate, useApi, type Vault } from "../api";
+import { Icon, VAULT_ICONS } from "../components/Icon";
 import { AmountField, Empty, PageHeader, Progress, Sheet, useToast } from "../components/ui";
 import { dateLabel, fcfa, parseAmount, pct, short, VAULT_STATUS } from "../format";
+import { useMoney } from "../privacy";
 
 const COLORS = ["#f5b041", "#5b9def", "#4fc3a1", "#ef8a5b", "#9b7bef", "#ef5bb0"];
-const ICONS = ["🏠", "🚗", "🎓", "✈️", "💍", "🛡️", "💻", "🎯"];
 
 export function VaultForm({ open, onClose, vault, onSaved }: { open: boolean; onClose: () => void; vault?: Vault; onSaved?: (v: Vault) => void }) {
   const [name, setName] = useState("");
-  const [icon, setIcon] = useState("🎯");
+  const [icon, setIcon] = useState("target");
   const [color, setColor] = useState(COLORS[0]);
   const [target, setTarget] = useState("");
   const [monthly, setMonthly] = useState("");
@@ -20,7 +21,7 @@ export function VaultForm({ open, onClose, vault, onSaved }: { open: boolean; on
     if (!open) return;
     setError("");
     setName(vault?.name ?? "");
-    setIcon(vault?.icon ?? "🎯");
+    setIcon(vault?.icon ?? "target");
     setColor(vault?.color ?? COLORS[0]);
     setTarget(vault ? String(vault.target_amount) : "");
     setMonthly(vault?.monthly_target ? String(vault.monthly_target) : "");
@@ -65,9 +66,9 @@ export function VaultForm({ open, onClose, vault, onSaved }: { open: boolean; on
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Maison, Voiture…" autoFocus={!vault} maxLength={80} />
         </div>
         <div className="picker">
-          {ICONS.map((i) => (
-            <button type="button" key={i} className={i === icon ? "active" : ""} onClick={() => setIcon(i)}>
-              {i}
+          {VAULT_ICONS.map((i) => (
+            <button type="button" key={i} className={i === icon ? "active" : ""} onClick={() => setIcon(i)} aria-label={i}>
+              <Icon name={i} size={24} />
             </button>
           ))}
         </div>
@@ -97,6 +98,7 @@ export function VaultForm({ open, onClose, vault, onSaved }: { open: boolean; on
 }
 
 export default function Vaults() {
+  const { fcfa, short } = useMoney();
   const { data } = useApi<Vault[]>("/vaults");
   const [creating, setCreating] = useState(false);
   const toast = useToast();
@@ -124,7 +126,7 @@ export default function Vaults() {
       )}
 
       {data?.length === 0 && (
-        <Empty icon="🎯" title="Aucun coffre">
+        <Empty icon="target" title="Aucun coffre">
           Un coffre, c'est un objectif (maison, voiture…). Tu y flèches une partie de ton épargne sans la déplacer.
           <br />
           <button className="btn primary" style={{ marginTop: 12 }} onClick={() => setCreating(true)}>
@@ -140,7 +142,7 @@ export default function Vaults() {
             <Link to={`/coffres/${v.id}`} key={v.id} className="card vault-card">
               <div className="vault-top">
                 <span className="vault-icon" style={{ background: `${v.color}22` }}>
-                  {v.icon}
+                  <Icon name={v.icon} size={26} />
                 </span>
                 <span className="row-main">
                   <b>{v.name}</b>

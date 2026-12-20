@@ -1,143 +1,158 @@
 import { Link } from "react-router-dom";
-import { useApi, useRefs, type Dashboard } from "../api";
-import { Delta, Empty, Progress } from "../components/ui";
+import { useApi, useRefs, type Dashboard, type TxType } from "../api";
+import { Icon } from "../components/Icon";
+import { Empty, EyeToggle, Progress } from "../components/ui";
 import { fcfa, monthLabel, pct, POCKET_KINDS, short } from "../format";
+import { MASK, useHidden } from "../privacy";
+
+/** Ouvre le formulaire de transaction (géré par App) avec un type déjà choisi. */
+export const openAdd = (type: TxType) => window.dispatchEvent(new CustomEvent("coffre:add", { detail: type }));
+
+const QUICK: { type: TxType; label: string; icon: string }[] = [
+  { type: "expense", label: "Dépense", icon: "ui-out" },
+  { type: "income", label: "Entrée", icon: "ui-in" },
+  { type: "transfer", label: "Transfert", icon: "ui-swap" },
+];
 
 export default function Home() {
   const { data, error } = useApi<Dashboard>("/dashboard");
   const { categoryById } = useRefs();
+  const hidden = useHidden();
 
   if (error) return <div className="callout bad">{error}</div>;
   if (!data) return <div className="loading">Chargement…</div>;
 
-  const { month: m, previous_month: prev, health } = data;
-  const kinds = Object.entries(data.by_kind).filter(([, v]) => v) as [keyof typeof POCKET_KINDS, number][];
+  // Montant affiché ou masqué selon le choix de l'utilisateur
+  const money = (n: number) => (hidden ? MASK : fcfa(n));
+  const compact = (n: number) => (hidden ? "•••" : short(n));
+
+  const m = data.month;
+  const over = data.budget_alerts.filter((e) => e.level === "over");
+  const low = data.budget_alerts.filter((e) => e.level === "warning");
+  // Rouge s'il y a au moins un dépassement (on ne parle alors que de ceux-là), orange sinon.
+  const shown = over.length ? over : low;
+  const alertText =
+    shown.length === 1
+      ? `Enveloppe ${categoryById(shown[0].category_id)?.name ?? ""} ${over.length ? "dépassée" : "presque vide"}`
+      : over.length
+        ? `${over.length} enveloppes dépassées`
+        : `${low.length} enveloppes approchent de leur limite`;
+
+  const spentRatio = m.income > 0 ? m.expense / m.income : 0;
 
   return (
     <>
+      {/* ① Patrimoine */}
       <header className="home-head">
-        <div>
-          <div className="eyebrow">Patrimoine total</div>
-          <div className="hero-amount">{fcfa(data.net_worth)}</div>
-          {data.allocated > 0 && (
-            <div className="muted small">
-              dont {fcfa(data.allocated)} fléchés vers tes coffres · {fcfa(data.net_worth - data.allocated)} libres
+        <div className="home-top">
+          <div className="eyebrow caps">Patrimoine total</div>
+          <div className="head-btns">
+            <EyeToggle />
+            <Link to="/profil" className="icon-btn" aria-label="Profil et paramètres">
+              <Icon name="ui-settings" size={20} />
+            </Link>
+          </div>
+        </div>
+        <div className="hero-amount">{money(data.net_worth)}</div>
+        {data.allocated > 0 && (
+          <div className="muted small">
+            <b className="ink">{money(data.net_worth - data.allocated)}</b> disponibles
+          </div>
+        )}
+      </header>
+
+      {/* ② Actions rapides */}
+      {data.pockets.length > 0 && (
+        <div className="quick-actions">
+          {QUICK.map((q) => (
+            <button key={q.type} className="quick" onClick={() => openAdd(q.type)}>
+              <Icon name={q.icon} size={20} />
+              <span>{q.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* ③ Alerte budget : rien si tout va bien */}
+      {shown.length > 0 && (
+        <Link to="/budget" className={`callout ${over.length ? "bad" : "warn"} alert-line`}>
+          <Icon name={over.length ? "alert" : "warning"} size={18} />
+          <b className="row-main">{alertText}</b>
+          <Icon name="ui-next" size={18} />
+        </Link>
+      )}
+
+      {/* ④ Résumé du mois */}
+      <section>
+        <div className="section-head">
+          <h2>{monthLabel(m.month)}</h2>
+          <Link to="/projections" className="link-btn arrow">
+            Projections <Icon name="ui-next" size={14} />
+          </Link>
+        </div>
+        <div className="card month-card">
+          <div className="stats3">
+            <div>
+              <div className="eyebrow">Entrées</div>
+              <div className="stat good">{compact(m.income)}</div>
+              <small className="muted">FCFA</small>
+            </div>
+            <div>
+              <div className="eyebrow">Dépenses</div>
+              <div className="stat bad">{compact(m.expense)}</div>
+              <small className="muted">FCFA</small>
+            </div>
+            <div>
+              <div className="eyebrow">Épargne</div>
+              <div className={`stat ${m.net >= 0 ? "good" : "bad"}`}>{compact(m.net)}</div>
+              <small className="muted">FCFA</small>
+            </div>
+          </div>
+          {m.income > 0 && (
+            <div className="month-ratio">
+              <div className="spread small">
+                <span className="muted">Part des entrées dépensée</span>
+                <b>{pct(spentRatio)}</b>
+              </div>
+              <Progress value={Math.min(spentRatio, 1)} color={spentRatio > 1 ? "var(--bad)" : spentRatio > 0.9 ? "var(--warn)" : "var(--ink)"} />
             </div>
           )}
         </div>
-        <Link to="/profil" className="icon-btn" aria-label="Profil et paramètres">
-          ⚙︎
-        </Link>
-      </header>
+      </section>
 
-      {kinds.length > 1 && (
-        <div className="kind-bar" aria-label="Répartition par type">
-          {kinds.map(([k, v]) => (
-            <div key={k} style={{ flex: Math.max(v, 0) }} className={`kind-seg k-${k}`} title={`${POCKET_KINDS[k].label} : ${fcfa(v)}`} />
-          ))}
-        </div>
-      )}
-      {kinds.length > 1 && (
-        <div className="kind-legend">
-          {kinds.map(([k, v]) => (
-            <span key={k}>
-              <i className={`dot k-${k}`} /> {POCKET_KINDS[k].label} {short(v)}
-            </span>
-          ))}
-        </div>
-      )}
-
+      {/* ⑤ Poches */}
       <section>
         <div className="section-head">
           <h2>Mes poches</h2>
-          <Link to="/profil#poches" className="link-btn">
-            Gérer
+          <Link to="/profil#poches" className="link-btn arrow">
+            Gérer <Icon name="ui-next" size={14} />
           </Link>
         </div>
         {data.pockets.length === 0 ? (
-          <Empty icon="👛" title="Aucune poche pour l'instant">
+          <Empty icon="wallet" title="Aucune poche pour l'instant">
             Ajoute tes poches (cash, Orange Money, compte bancaire…) avec leur solde actuel.
             <br />
             <Link to="/profil#poches" className="btn primary" style={{ marginTop: 12 }}>
-              Créer mes poches
+              Créer ma première poche
             </Link>
           </Empty>
         ) : (
           <div className="card list">
             {data.pockets.map((p) => (
-              <Link to={`/transactions?pocket=${p.id}`} key={p.id} className="row">
-                <span className="row-icon" style={{ background: `${p.color}22`, color: p.color }}>
-                  {POCKET_KINDS[p.kind].icon}
+              <Link to={`/transactions?pocket=${p.id}`} key={p.id} className="row pocket-row">
+                <span className="pocket-icon" style={{ color: p.color }}>
+                  <Icon name={POCKET_KINDS[p.kind].icon} size={20} />
                 </span>
                 <span className="row-main">
                   <b>{p.name}</b>
-                  {p.allocated > 0 && <small className="muted">{fcfa(p.free)} libre</small>}
+                  <small>{POCKET_KINDS[p.kind].label}</small>
                 </span>
-                <span className="row-amount">{fcfa(p.balance)}</span>
+                <span className="row-amount">{money(p.balance)}</span>
               </Link>
             ))}
           </div>
         )}
       </section>
-
-      {data.budget_alerts.length > 0 && (
-        <section>
-          {data.budget_alerts.map((e) => {
-            const c = categoryById(e.category_id);
-            return (
-              <Link to="/budget" key={e.category_id} className={`callout ${e.level === "over" ? "bad" : "warn"}`}>
-                {e.level === "over"
-                  ? `🚨 Enveloppe ${c?.name ?? ""} dépassée de ${fcfa(-e.remaining)}`
-                  : e.remaining === 0
-                    ? `⚠️ Enveloppe ${c?.name ?? ""} épuisée`
-                    : `⚠️ ${c?.name ?? ""} : il ne reste que ${fcfa(e.remaining)} (${pct(e.ratio)} utilisé)`}
-              </Link>
-            );
-          })}
-        </section>
-      )}
-
-      <section>
-        <div className="section-head">
-          <h2>{monthLabel(m.month)}</h2>
-          <span className={`health-pill ${health.health}`}>Santé {health.score}/100</span>
-        </div>
-        <div className="card stats3">
-          <div>
-            <div className="eyebrow">Revenus</div>
-            <div className="stat good">{short(m.income)}</div>
-            <Delta now={m.income} before={prev.income} />
-          </div>
-          <div>
-            <div className="eyebrow">Dépenses</div>
-            <div className="stat bad">{short(m.expense)}</div>
-            <Delta now={m.expense} before={prev.expense} inverse />
-          </div>
-          <div>
-            <div className="eyebrow">Épargne nette</div>
-            <div className={`stat ${m.net >= 0 ? "good" : "bad"}`}>{short(m.net)}</div>
-            <Delta now={m.net} before={prev.net} />
-          </div>
-        </div>
-        {m.income > 0 && (
-          <div className="card savings-rate">
-            <div className="spread">
-              <span className="muted small">Taux d'épargne</span>
-              <b>{pct(m.savings_rate)}</b>
-            </div>
-            <Progress value={m.savings_rate} color={m.savings_rate >= 0.1 ? "var(--good)" : "var(--warn)"} marker={0.2} />
-          </div>
-        )}
-      </section>
-
-      <Link to="/projections" className="card cta-card">
-        <span className="cta-icon">🔭</span>
-        <span>
-          <b>Projections</b>
-          <small className="muted">Où tu seras dans 1, 3 et 6 mois</small>
-        </span>
-        <span className="chev">›</span>
-      </Link>
     </>
   );
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { short } from "../format";
+import { Icon } from "./Icon";
+import { toggleHidden, useHidden } from "../privacy";
 
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   useEffect(() => {
@@ -21,7 +23,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         <div className="sheet-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Fermer">
-            ✕
+            <Icon name="ui-close" size={20} />
           </button>
         </div>
         {children}
@@ -30,16 +32,27 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   );
 }
 
-export function PageHeader({ title, back, right }: { title: string; back?: string; right?: ReactNode }) {
+/** Bouton œil : masque/affiche tous les montants de l'app (préférence globale). */
+export function EyeToggle() {
+  const hidden = useHidden();
+  return (
+    <button className="icon-btn" onClick={toggleHidden} aria-label={hidden ? "Afficher les montants" : "Masquer les montants"} aria-pressed={hidden}>
+      <Icon name={hidden ? "ui-eye-off" : "ui-eye"} size={20} />
+    </button>
+  );
+}
+
+export function PageHeader({ title, back, right }: { title: ReactNode; back?: string; right?: ReactNode }) {
   return (
     <header className="page-header">
       {back && (
         <Link to={back} className="icon-btn" aria-label="Retour">
-          ‹
+          <Icon name="ui-back" size={22} />
         </Link>
       )}
       <h1>{title}</h1>
       <div className="spacer" />
+      <EyeToggle />
       {right}
     </header>
   );
@@ -68,18 +81,24 @@ export interface Slice {
   label: string;
 }
 
-export function Donut({ slices, size = 140, center }: { slices: Slice[]; size?: number; center?: ReactNode }) {
+/**
+ * Anneau de répartition. `active` met un segment en avant (les autres s'estompent),
+ * ce qui reflète la catégorie filtrée dans la liste.
+ */
+export function Donut({ slices, size = 140, center, active }: { slices: Slice[]; size?: number; center?: ReactNode; active?: string | number }) {
   const total = slices.reduce((s, x) => s + x.value, 0);
-  const r = 52;
+  const r = 54;
   const c = 2 * Math.PI * r;
+  const gap = slices.length > 1 ? 3 : 0;
   let acc = 0;
   return (
     <div className="donut" style={{ width: size, height: size }}>
       <svg viewBox="0 0 140 140" width={size} height={size} role="img" aria-label="Répartition">
-        <circle cx="70" cy="70" r={r} fill="none" stroke="var(--line)" strokeWidth="16" />
+        <circle cx="70" cy="70" r={r} fill="none" stroke="var(--line)" strokeWidth="14" />
         {total > 0 &&
           slices.map((s) => {
             const len = (s.value / total) * c;
+            const on = active === undefined || active === s.key;
             const el = (
               <circle
                 key={s.key}
@@ -88,10 +107,12 @@ export function Donut({ slices, size = 140, center }: { slices: Slice[]; size?: 
                 r={r}
                 fill="none"
                 stroke={s.color}
-                strokeWidth="16"
-                strokeDasharray={`${Math.max(len - 1.5, 0.5)} ${c}`}
+                strokeWidth={active === s.key ? 18 : 14}
+                opacity={on ? 1 : 0.3}
+                strokeDasharray={`${Math.max(len - gap, 0.5)} ${c}`}
                 strokeDashoffset={-acc}
                 transform="rotate(-90 70 70)"
+                style={{ transition: "opacity .2s, stroke-width .2s" }}
               />
             );
             acc += len;
@@ -106,7 +127,9 @@ export function Donut({ slices, size = 140, center }: { slices: Slice[]; size?: 
 export function Empty({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
   return (
     <div className="empty">
-      <div className="empty-icon">{icon}</div>
+      <div className="empty-icon">
+        <Icon name={icon} size={56} />
+      </div>
       <div className="empty-title">{title}</div>
       {children && <div className="empty-body">{children}</div>}
     </div>
@@ -197,7 +220,7 @@ export function Delta({ now, before, inverse }: { now: number; before: number; i
   const good = inverse ? diff < 0 : diff > 0;
   return (
     <span className={`delta ${good ? "good" : "bad"}`}>
-      {diff > 0 ? "▲" : "▼"} {short(Math.abs(diff))}
+      <Icon name={diff > 0 ? "ui-up" : "ui-down"} size={12} /> {short(Math.abs(diff))}
     </span>
   );
 }

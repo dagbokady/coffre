@@ -1,37 +1,33 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApi, useRefs, type Transaction, type TransactionPage } from "../api";
+import { Icon, IconBadge } from "../components/Icon";
 import { TransactionForm } from "../components/TransactionForm";
-import { Donut, Empty, PageHeader, Segmented, useToast } from "../components/ui";
-import { currentMonth, dayHeader, fcfa, monthBounds, monthLabel, pct, shiftMonth, short, weekBounds } from "../format";
+import { Donut, Empty, PageHeader, useToast } from "../components/ui";
+import { currentMonth, dayHeader, monthBounds, monthLabel, pct, shiftMonth } from "../format";
+import { useMoney } from "../privacy";
 
-type Period = "week" | "month" | "all";
+const PAGE = 60;
 
 export default function Transactions() {
+  const { fcfa, short, hidden } = useMoney();
   const [params, setParams] = useSearchParams();
-  const { pockets, categories, pocketById, categoryById } = useRefs();
-  const [period, setPeriod] = useState<Period>("month");
+  const { pockets, pocketById, categoryById } = useRefs();
   const [month, setMonth] = useState(currentMonth());
-  const [limit, setLimit] = useState(60);
+  const [limit, setLimit] = useState(PAGE);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const toast = useToast();
 
   const pocket = params.get("pocket") ?? "";
   const category = params.get("category") ?? "";
-  const [start, end] = period === "week" ? weekBounds() : period === "month" ? monthBounds(month) : ["", ""];
+  const [start, end] = monthBounds(month);
 
-  const qs = new URLSearchParams({ limit: String(limit) });
+  const qs = new URLSearchParams({ limit: String(limit), start, end });
   if (pocket) qs.set("pocket_id", pocket);
   if (category) qs.set("category_id", category);
-  if (start) qs.set("start", start);
-  if (end) qs.set("end", end);
-  const { data } = useApi<TransactionPage>(`/transactions?${qs}`);
-
-  const statsStart = start || "2000-01-01";
-  const statsEnd = end || "2999-12-31";
-  const stats = useApi<{ total: number; by_category: { category_id: number | null; amount: number }[] }>(
-    `/stats/spending?start=${statsStart}&end=${statsEnd}`,
-  );
+  const { data, loading } = useApi<TransactionPage>(`/transactions?${qs}`);
+  // Le graphique ne compte que les dépenses (jamais les transferts) : c'est fait côté serveur.
+  const stats = useApi<{ total: number; by_category: { category_id: number | null; amount: number }[] }>(`/stats/spending?start=${start}&end=${end}`);
 
   const setFilter = (key: string, value: string) => {
     const p = new URLSearchParams(params);
@@ -39,6 +35,16 @@ export default function Transactions() {
     else p.delete(key);
     setParams(p, { replace: true });
   };
+
+  // Changement de mois : retour en haut, catégorie oubliée (elle dépend du mois), poche conservée.
+  function goMonth(delta: number) {
+    setMonth(shiftMonth(month, delta));
+    setLimit(PAGE);
+    if (category) setFilter("category", "");
+  }
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [month]);
 
   const groups = useMemo(() => {
     const out: [string, Transaction[]][] = [];
@@ -52,45 +58,32 @@ export default function Transactions() {
 
   const slices = (stats.data?.by_category ?? []).map((r) => {
     const c = categoryById(r.category_id);
-    return { key: r.category_id ?? "none", value: r.amount, color: c?.color ?? "#555", label: c ? `${c.icon} ${c.name}` : "Sans catégorie", id: r.category_id };
+    return { key: r.category_id ?? "none", value: r.amount, color: c?.color ?? "#555", label: c?.name ?? "Sans catégorie", icon: c?.icon ?? "other", id: r.category_id };
   });
-  const periodLabel = period === "week" ? "cette semaine" : period === "month" ? monthLabel(month).toLowerCase() : "depuis le début";
+  const filtered = !!(pocket || category);
 
   return (
     <>
       <PageHeader title="Transactions" />
 
-      <Segmented
-        value={period}
-        onChange={(p) => {
-          setPeriod(p);
-          setLimit(60);
-        }}
-        options={[
-          { value: "week", label: "Semaine" },
-          { value: "month", label: "Mois" },
-          { value: "all", label: "Tout" },
-        ]}
-      />
-      {period === "month" && (
-        <div className="month-nav">
-          <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mois précédent">
-            ‹
-          </button>
-          <b>{monthLabel(month)}</b>
-          <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, 1))} disabled={month >= currentMonth()} aria-label="Mois suivant">
-            ›
-          </button>
-        </div>
-      )}
+      <div className="month-nav">
+        <button className="icon-btn" onClick={() => goMonth(-1)} aria-label="Mois précédent">
+          <Icon name="ui-back" size={18} />
+        </button>
+        <b>{monthLabel(month)}</b>
+        <button className="icon-btn" onClick={() => goMonth(1)} disabled={month >= currentMonth()} aria-label="Mois suivant">
+          <Icon name="ui-next" size={18} />
+        </button>
+      </div>
 
       {slices.length > 0 && (
         <div className="card chart-card">
           <Donut
             slices={slices}
+            active={category ? Number(category) : undefined}
             center={
               <>
-                <small className="muted">Dépensé</small>
+                <small className="caps muted">Dépensé</small>
                 <b>{short(stats.data!.total)}</b>
               </>
             }
@@ -98,8 +91,15 @@ export default function Transactions() {
           <ul className="legend">
             {slices.slice(0, 6).map((s) => (
               <li key={s.key}>
-                <button className={`legend-btn ${category && String(s.id) === category ? "active" : ""}`} onClick={() => s.id && setFilter("category", String(s.id) === category ? "" : String(s.id))}>
+                <button
+                  className={`legend-btn ${category && String(s.id) === category ? "active" : ""}`}
+                  onClick={() => s.id && setFilter("category", String(s.id) === category ? "" : String(s.id))}
+                  aria-pressed={!!category && String(s.id) === category}
+                >
                   <i className="dot" style={{ background: s.color }} />
+                  <span className="legend-icon">
+                    <Icon name={s.icon} size={17} />
+                  </span>
                   <span className="legend-label">{s.label}</span>
                   <span className="muted small">{pct(s.value / stats.data!.total)}</span>
                   <b>{short(s.value)}</b>
@@ -110,65 +110,81 @@ export default function Transactions() {
         </div>
       )}
 
-      <div className="filters">
-        <select value={pocket} onChange={(e) => setFilter("pocket", e.target.value)} aria-label="Filtrer par poche">
-          <option value="">Toutes les poches</option>
+      {pockets.length > 1 && (
+        <div className="filter-row" aria-label="Filtrer par poche">
+          <button className={`chip ${!pocket ? "active" : ""}`} onClick={() => setFilter("pocket", "")}>
+            Toutes
+          </button>
           {pockets.map((p) => (
-            <option key={p.id} value={p.id}>
+            <button key={p.id} className={`chip ${String(p.id) === pocket ? "active" : ""}`} onClick={() => setFilter("pocket", String(p.id) === pocket ? "" : String(p.id))}>
               {p.name}
-            </option>
+            </button>
           ))}
-        </select>
-        <select value={category} onChange={(e) => setFilter("category", e.target.value)} aria-label="Filtrer par catégorie">
-          <option value="">Toutes les catégories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.icon} {c.name} {c.kind === "income" ? "(entrée)" : ""}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {data && data.items.length === 0 && (
-        <Empty icon="🧾" title={`Rien ${periodLabel}`}>
-          Touche le bouton + pour enregistrer une dépense ou une entrée.
-        </Empty>
+        </div>
+      )}
+      {category && (
+        <button className="chip active filter-clear" onClick={() => setFilter("category", "")} aria-label="Retirer le filtre de catégorie">
+          {categoryById(Number(category))?.name ?? "Catégorie"} <Icon name="ui-close" size={14} />
+        </button>
       )}
 
-      {groups.map(([day, items]) => (
-        <section key={day} className="day-group">
-          <h3 className="day-head">{dayHeader(day)}</h3>
-          <div className="card list">
-            {items.map((t) => {
-              const c = categoryById(t.category_id);
-              const p = pocketById(t.pocket_id);
-              const to = pocketById(t.to_pocket_id);
-              const isTransfer = t.type === "transfer";
-              return (
-                <button key={t.id} className="row" onClick={() => setEditing(t)}>
-                  <span className="row-icon" style={{ background: `${c?.color ?? "#8a8f98"}22` }}>
-                    {isTransfer ? "⇄" : c?.icon ?? (t.type === "income" ? "＋" : "−")}
-                  </span>
-                  <span className="row-main">
-                    <b>{t.label || (isTransfer ? "Transfert" : c?.name ?? (t.type === "income" ? "Entrée" : "Dépense"))}</b>
-                    <small className="muted">
-                      {isTransfer ? `${p?.name ?? "?"} → ${to?.name ?? "?"}` : `${t.label && c ? `${c.name} · ` : ""}${p?.name ?? ""}`}
-                    </small>
-                  </span>
-                  <span className={`row-amount ${t.type === "income" ? "good" : t.type === "expense" ? "bad" : "muted"}`}>
-                    {t.type === "income" ? "+" : t.type === "expense" ? "−" : ""}
-                    {fcfa(t.amount)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+      {data && data.items.length === 0 &&
+        (filtered ? (
+          <Empty icon="receipt" title="Aucun résultat">
+            Aucune transaction ne correspond à ces filtres en {monthLabel(month).toLowerCase()}.
+            <br />
+            <button className="btn ghost" style={{ marginTop: 12 }} onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+              Retirer les filtres
+            </button>
+          </Empty>
+        ) : (
+          <Empty icon="receipt" title={`Aucun mouvement en ${monthLabel(month).toLowerCase()}`}>
+            Touche le bouton + pour enregistrer une dépense ou une entrée.
+          </Empty>
+        ))}
+
+      <div className={`tx-list ${loading ? "is-loading" : ""}`} aria-busy={loading}>
+        {groups.map(([day, items]) => {
+          const label = dayHeader(day);
+          const recent = label === "Aujourd'hui" || label === "Hier";
+          return (
+            <section key={day} className="day-group">
+              <h3 className={`day-head ${recent ? "" : "past"}`}>
+                <span>{label}</span>
+                <small>
+                  {items.length} opération{items.length > 1 ? "s" : ""}
+                </small>
+              </h3>
+              <div className="card list">
+                {items.map((t) => {
+                  const c = categoryById(t.category_id);
+                  const p = pocketById(t.pocket_id);
+                  const to = pocketById(t.to_pocket_id);
+                  const isTransfer = t.type === "transfer";
+                  const sign = hidden ? "" : t.type === "income" ? "+ " : t.type === "expense" ? "− " : "";
+                  return (
+                    <button key={t.id} className="row tx-row" onClick={() => setEditing(t)}>
+                      <IconBadge name={isTransfer ? "transfer" : c?.icon ?? (t.type === "income" ? "plus" : "minus")} color={isTransfer ? undefined : c?.color} size={40} iconSize={20} />
+                      <span className="row-main">
+                        <b>{t.label || (isTransfer ? "Transfert" : c?.name ?? (t.type === "income" ? "Entrée" : "Dépense"))}</b>
+                        <small>{isTransfer ? `${p?.name ?? "?"} → ${to?.name ?? "?"}` : `${t.label && c ? `${c.name} · ` : ""}${p?.name ?? ""}`}</small>
+                      </span>
+                      <span className={`row-amount ${t.type === "income" ? "good" : t.type === "expense" ? "bad" : "muted"}`}>
+                        {sign}
+                        {fcfa(t.amount)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
 
       {data && data.total > data.items.length && (
-        <button className="btn ghost wide" onClick={() => setLimit(limit + 60)}>
-          Voir plus ({data.total - data.items.length})
+        <button className="btn ghost wide" onClick={() => setLimit(limit + PAGE)} disabled={loading}>
+          {loading ? "Chargement…" : `Voir plus (${data.total - data.items.length})`}
         </button>
       )}
 

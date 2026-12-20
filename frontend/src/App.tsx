@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { api, setToken } from "./api";
+import { api, setToken, type TxType } from "./api";
+import { Icon } from "./components/Icon";
 import { TransactionForm } from "./components/TransactionForm";
 import { useToast } from "./components/ui";
 import Budget from "./pages/Budget";
@@ -12,10 +13,10 @@ import VaultDetail from "./pages/VaultDetail";
 import Vaults from "./pages/Vaults";
 
 const TABS = [
-  { to: "/", label: "Accueil", icon: "◎", end: true },
-  { to: "/transactions", label: "Transactions", icon: "⇅" },
-  { to: "/coffres", label: "Coffres", icon: "▣" },
-  { to: "/budget", label: "Budget", icon: "◔" },
+  { to: "/", label: "Accueil", icon: "ui-home", end: true },
+  { to: "/transactions", label: "Transactions", icon: "ui-transactions" },
+  { to: "/coffres", label: "Coffres", icon: "ui-vaults" },
+  { to: "/budget", label: "Budget", icon: "ui-budget" },
 ];
 
 function Login({ onDone }: { onDone: () => void }) {
@@ -33,7 +34,7 @@ function Login({ onDone }: { onDone: () => void }) {
   }
   return (
     <div className="login">
-      <img src="/icon.svg" alt="" width={72} height={72} />
+      <Icon name="safe" size={72} />
       <h1>Coffre</h1>
       <form onSubmit={submit} className="form">
         <input type="password" autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder="Code d'accès" />
@@ -46,7 +47,7 @@ function Login({ onDone }: { onDone: () => void }) {
 
 export default function App() {
   const [locked, setLocked] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<TxType | null>(null);
   const toast = useToast();
   const { pathname } = useLocation();
 
@@ -57,12 +58,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const onAdd = (e: Event) => setAdding((e as CustomEvent<TxType>).detail ?? "expense");
+    window.addEventListener("coffre:add", onAdd);
+    return () => window.removeEventListener("coffre:add", onAdd);
+  }, []);
+
+  useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
 
   if (locked) return <Login onDone={() => location.reload()} />;
 
-  const showFab = pathname === "/" || pathname === "/transactions";
+  const showFab = pathname === "/transactions";
 
   return (
     <div className="app">
@@ -80,7 +87,7 @@ export default function App() {
       </main>
 
       {showFab && (
-        <button className="fab" onClick={() => setAdding(true)} aria-label="Nouvelle transaction">
+        <button className="fab" onClick={() => setAdding("expense")} aria-label="Nouvelle transaction">
           +
         </button>
       )}
@@ -88,13 +95,13 @@ export default function App() {
       <nav className="tabbar">
         {TABS.map((t) => (
           <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => (isActive ? "active" : "")}>
-            <span className="tab-icon">{t.icon}</span>
+            <Icon name={t.icon} size={24} className="tab-icon" />
             <span>{t.label}</span>
           </NavLink>
         ))}
       </nav>
 
-      <TransactionForm open={adding} onClose={() => setAdding(false)} onSaved={toast.ok} />
+      <TransactionForm open={!!adding} initialType={adding ?? "expense"} onClose={() => setAdding(null)} onSaved={toast.ok} />
       {toast.node}
     </div>
   );

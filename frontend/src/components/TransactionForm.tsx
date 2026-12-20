@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { mutate, useRefs, type Transaction, type TxType } from "../api";
 import { fcfa, parseAmount, todayISO } from "../format";
+import { Icon } from "./Icon";
 import { AmountField, Chips, Segmented, Sheet } from "./ui";
 
 const LAST_KEY = "coffre.last";
@@ -16,11 +17,13 @@ export function TransactionForm({
   open,
   onClose,
   editing,
+  initialType = "expense",
   onSaved,
 }: {
   open: boolean;
   onClose: () => void;
   editing?: Transaction | null;
+  initialType?: TxType;
   onSaved?: (msg: string) => void;
 }) {
   const { pockets, categories, pocketById } = useRefs();
@@ -49,13 +52,13 @@ export function TransactionForm({
       setDate(editing.date);
       setMore(true);
     } else {
-      setType("expense");
+      setType(initialType);
       setAmount("");
       setLabel("");
       setDate(todayISO());
       setMore(false);
     }
-  }, [open, editing]);
+  }, [open, editing, initialType]);
 
   // Valeurs par défaut "dernière utilisée" quand on change de type
   useEffect(() => {
@@ -145,7 +148,7 @@ export function TransactionForm({
           {type !== "transfer" && (
             <div className="field">
               <label>Catégorie</label>
-              <Chips value={categoryId} onChange={(v) => setCategoryId(v === categoryId ? null : v)} options={cats.map((c) => ({ value: c.id, label: `${c.icon} ${c.name}`, color: c.color }))} />
+              <Chips value={categoryId} onChange={(v) => setCategoryId(v === categoryId ? null : v)} options={cats.map((c) => ({ value: c.id, label: <span className="chip-icon"><Icon name={c.icon} size={18} />{c.name}</span>, color: c.color }))} />
             </div>
           )}
 
@@ -163,7 +166,8 @@ export function TransactionForm({
 
           {eatsVaults && (
             <div className="callout warn">
-              ⚠️ Ce montant dépasse le libre de {pocket!.name} : tu entames {fcfa(-freeAfter)} fléchés vers tes coffres.
+              <Icon name="warning" size={18} />
+              Ce montant dépasse le libre de {pocket!.name} : tu entames {fcfa(-freeAfter)} fléchés vers tes coffres.
             </div>
           )}
 

@@ -72,17 +72,17 @@ export function monthBounds(month: string) {
 }
 
 export const POCKET_KINDS: Record<PocketKind, { label: string; icon: string }> = {
-  cash: { label: "Cash", icon: "💵" },
-  mobile_money: { label: "Mobile money", icon: "📲" },
-  bank: { label: "Banque", icon: "🏦" },
-  investment: { label: "Investissement", icon: "📈" },
+  cash: { label: "Cash", icon: "cash" },
+  mobile_money: { label: "Mobile money", icon: "mobile_money" },
+  bank: { label: "Banque", icon: "bank" },
+  investment: { label: "Investissement", icon: "investment" },
 };
 
 export const VAULT_STATUS: Record<VaultStatus, { label: string; tone: string }> = {
   en_avance: { label: "En avance", tone: "good" },
   dans_les_temps: { label: "Dans les temps", tone: "neutral" },
   en_retard: { label: "En retard", tone: "bad" },
-  atteint: { label: "Atteint 🎉", tone: "good" },
+  atteint: { label: "Atteint", tone: "good" },
   sans_plan: { label: "Sans plan mensuel", tone: "muted" },
 };
 

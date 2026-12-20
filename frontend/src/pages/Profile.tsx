@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { getToken, mutate, setToken, useApi, type Category, type Health, type Pocket, type PocketKind, type Snapshot } from "../api";
+import { CATEGORY_ICONS, Icon, IconBadge, resolveIcon } from "../components/Icon";
 import { AmountField, Chips, PageHeader, Segmented, Sheet, useToast } from "../components/ui";
 import { currentMonth, fcfa, monthLabel, parseAmount, pct, POCKET_KINDS, short } from "../format";
+import { useMoney } from "../privacy";
 
 const COLORS = ["#4f7cff", "#ff7a00", "#3ecf8e", "#e8b84a", "#9b7bef", "#ef5bb0", "#5bc8ef", "#8a8f98"];
 
@@ -60,7 +62,7 @@ function PocketForm({ open, onClose, pocket, onDone }: { open: boolean; onClose:
         </div>
         <div className="field">
           <label>Type</label>
-          <Chips value={kind} onChange={setKind} options={(Object.keys(POCKET_KINDS) as PocketKind[]).map((k) => ({ value: k, label: `${POCKET_KINDS[k].icon} ${POCKET_KINDS[k].label}` }))} />
+          <Chips value={kind} onChange={setKind} options={(Object.keys(POCKET_KINDS) as PocketKind[]).map((k) => ({ value: k, label: <span className="chip-icon"><Icon name={POCKET_KINDS[k].icon} size={18} />{POCKET_KINDS[k].label}</span> }))} />
         </div>
         <div className="picker">
           {COLORS.map((c) => (
@@ -86,14 +88,14 @@ function PocketForm({ open, onClose, pocket, onDone }: { open: boolean; onClose:
 
 function CategoryForm({ open, onClose, category, onDone }: { open: boolean; onClose: () => void; category?: Category | null; onDone: (m: string) => void }) {
   const [name, setName] = useState("");
-  const [icon, setIcon] = useState("");
+  const [icon, setIcon] = useState("other");
   const [kind, setKind] = useState<"expense" | "income">("expense");
   const [color, setColor] = useState(COLORS[0]);
 
   useEffect(() => {
     if (!open) return;
     setName(category?.name ?? "");
-    setIcon(category?.icon ?? "");
+    setIcon(resolveIcon(category?.icon));
     setKind(category?.kind ?? "expense");
     setColor(category?.color ?? COLORS[0]);
   }, [open, category]);
@@ -101,7 +103,7 @@ function CategoryForm({ open, onClose, category, onDone }: { open: boolean; onCl
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    const body = { name: name.trim(), icon: icon.trim() || "•", kind, color };
+    const body = { name: name.trim(), icon, kind, color };
     if (category) await mutate(`/categories/${category.id}`, "PATCH", body);
     else await mutate("/categories", "POST", body);
     onDone(category ? "Catégorie modifiée" : "Catégorie ajoutée");
@@ -119,14 +121,18 @@ function CategoryForm({ open, onClose, category, onDone }: { open: boolean; onCl
     <Sheet open={open} onClose={onClose} title={category ? "Modifier la catégorie" : "Nouvelle catégorie"}>
       <form className="form" onSubmit={submit}>
         <Segmented value={kind} onChange={setKind} options={[{ value: "expense", label: "Dépense" }, { value: "income", label: "Entrée" }]} />
-        <div className="field-row">
-          <div className="field" style={{ width: 80 }}>
-            <label>Icône</label>
-            <input value={icon} onChange={(e) => setIcon(e.target.value)} placeholder="🍽️" maxLength={4} />
-          </div>
-          <div className="field" style={{ flex: 1 }}>
-            <label>Nom</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} autoFocus={!category} maxLength={60} />
+        <div className="field">
+          <label>Nom</label>
+          <input value={name} onChange={(e) => setName(e.target.value)} autoFocus={!category} maxLength={60} />
+        </div>
+        <div className="field">
+          <label>Icône</label>
+          <div className="picker">
+            {CATEGORY_ICONS.map((i) => (
+              <button type="button" key={i} className={i === icon ? "active" : ""} onClick={() => setIcon(i)} aria-label={i}>
+                <Icon name={i} size={24} />
+              </button>
+            ))}
           </div>
         </div>
         <div className="picker">
@@ -146,6 +152,7 @@ function CategoryForm({ open, onClose, category, onDone }: { open: boolean; onCl
 }
 
 function HealthCard({ h, title }: { h: { score: number; health: string; income: number; expense: number; net: number; savings_rate?: number; breakdown?: Health["breakdown"] }; title: string }) {
+  const { fcfa, short } = useMoney();
   return (
     <div className={`card health-card ${h.health}`}>
       <div className="spread">
@@ -187,6 +194,7 @@ async function download(path: string, filename: string) {
 }
 
 export default function Profile() {
+  const { fcfa, short } = useMoney();
   const { hash } = useLocation();
   const pockets = useApi<Pocket[]>("/pockets");
   const categories = useApi<Category[]>("/categories");
@@ -229,9 +237,7 @@ export default function Profile() {
           {pockets.data?.length === 0 && <p className="muted small pad">Aucune poche. Ajoute ton cash, ton Orange Money, ton compte bancaire…</p>}
           {pockets.data?.map((p) => (
             <button className="row" key={p.id} onClick={() => setPocketEdit(p)}>
-              <span className="row-icon" style={{ background: `${p.color}22` }}>
-                {POCKET_KINDS[p.kind].icon}
-              </span>
+              <IconBadge name={POCKET_KINDS[p.kind].icon} color={p.color} />
               <span className="row-main">
                 <b>{p.name}</b>
                 <small className="muted">{POCKET_KINDS[p.kind].label}</small>
@@ -255,7 +261,10 @@ export default function Profile() {
             ?.filter((c) => c.kind === catKind)
             .map((c) => (
               <button key={c.id} className="chip" style={{ borderColor: `${c.color}88` }} onClick={() => setCatEdit(c)}>
-                {c.icon} {c.name}
+                <span className="chip-icon">
+                  <Icon name={c.icon} size={18} />
+                  {c.name}
+                </span>
               </button>
             ))}
         </div>

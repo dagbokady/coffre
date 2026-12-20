@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useApi, type Projections as P, type Vault } from "../api";
+import { Icon, IconBadge } from "../components/Icon";
 import { Empty, PageHeader } from "../components/ui";
 import { dateLabel, fcfa, short, signed } from "../format";
+import { useMoney } from "../privacy";
 
 const HORIZONS = ["1", "3", "6"] as const;
 
@@ -42,6 +44,7 @@ function Chart({ data }: { data: P }) {
 }
 
 export default function Projections() {
+  const { fcfa, short } = useMoney();
   const { data } = useApi<P>("/projections");
   const { data: vaults } = useApi<Vault[]>("/vaults");
   const [selected, setSelected] = useState(0);
@@ -52,7 +55,7 @@ export default function Projections() {
     return (
       <>
         <PageHeader title="Projections" back="/" />
-        <Empty icon="🔭" title="Pas encore assez de données">
+        <Empty icon="telescope" title="Pas encore assez de données">
           Enregistre tes entrées et dépenses : les projections se calculent sur tes 3 derniers mois.
         </Empty>
       </>
@@ -101,7 +104,10 @@ export default function Projections() {
 
       {gain > 0 && (
         <div className="callout good">
-          💡 En réduisant tes dépenses de 20 %, tu aurais <b>{fcfa(gain)}</b> de plus dans 6 mois.
+          <Icon name="idea" size={20} />
+          <span>
+            En réduisant tes dépenses de 20 %, tu aurais <b>{fcfa(gain)}</b> de plus dans 6 mois.
+          </span>
         </div>
       )}
 
@@ -117,9 +123,7 @@ export default function Projections() {
               const saved = base?.months && x?.months ? Math.round(base.months - x.months) : 0;
               return (
                 <div className="row" key={v.id}>
-                  <span className="row-icon" style={{ background: `${v.color}22` }}>
-                    {v.icon}
-                  </span>
+                  <IconBadge name={v.icon} color={v.color} />
                   <span className="row-main">
                     <b>{v.name}</b>
                     <small className="muted">
