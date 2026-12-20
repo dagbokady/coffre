@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: coffre
+      POSTGRES_USER: coffre
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-coffre}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coffre"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://coffre:${POSTGRES_PASSWORD:-coffre}@db:5432/coffre
+      COFFRE_TOKEN: ${COFFRE_TOKEN:-}
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:
