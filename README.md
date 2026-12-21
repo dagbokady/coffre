@@ -57,6 +57,8 @@ cd backend && uv run pytest
 
 ## Mise en ligne (Docker)
 
+Pour l'héberger gratuitement (Render + Neon) et l'installer sur ton téléphone, suis [DEPLOIEMENT.md](DEPLOIEMENT.md).
+
 ```bash
 COFFRE_TOKEN=un-code-secret docker compose up -d --build
 ```

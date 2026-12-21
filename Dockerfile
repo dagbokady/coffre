@@ -15,5 +15,7 @@ RUN uv sync --frozen --no-dev
 COPY backend/app ./app
 COPY --from=web /web/dist /app/frontend/dist
 ENV FRONTEND_DIST=/app/frontend/dist
+# Les hébergeurs (Render, Railway…) imposent leur port via $PORT ; 8000 en local.
+ENV PORT=8000
 EXPOSE 8000
-CMD ["uv", "run", "--no-dev", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "exec uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]

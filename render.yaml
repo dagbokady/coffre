@@ -1,0 +1,17 @@
+# Déploiement Render (offre gratuite) : un seul service qui sert l'API et la PWA.
+# La base PostgreSQL est hébergée chez Neon (gratuit, sans expiration) :
+# colle son URL de connexion dans DATABASE_URL lors de la création.
+services:
+  - type: web
+    name: finanza
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false # URL Neon, saisie à la main (secrète)
+      - key: COFFRE_TOKEN
+        sync: false # code d'accès à l'app, choisis-en un long
