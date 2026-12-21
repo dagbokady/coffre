@@ -33,7 +33,7 @@ class Category(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(60))
     kind: Mapped[str] = mapped_column(String(10), default="expense")
-    icon: Mapped[str] = mapped_column(String(8), default="•")
+    icon: Mapped[str] = mapped_column(String(24), default="other")
     color: Mapped[str] = mapped_column(String(9), default="#8a8f98")
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
 
@@ -67,7 +67,7 @@ class Vault(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(80))
-    icon: Mapped[str] = mapped_column(String(8), default="🎯")
+    icon: Mapped[str] = mapped_column(String(24), default="target")
     color: Mapped[str] = mapped_column(String(9), default="#f5b041")
     target_amount: Mapped[int] = mapped_column(BigInteger)
     target_date: Mapped[date | None] = mapped_column(Date, nullable=True)

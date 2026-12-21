@@ -416,23 +416,42 @@ def ensure_snapshots(db: Session, today: date | None = None) -> None:
 
 # ---------------------------------------------------------------- données initiales
 DEFAULT_CATEGORIES = [
-    ("Nourriture", "expense", "🍽️", "#ef8a5b"),
-    ("Transport", "expense", "🚕", "#5b9def"),
-    ("Abonnements", "expense", "📱", "#9b7bef"),
-    ("Loisirs", "expense", "🎉", "#ef5bb0"),
-    ("Santé", "expense", "💊", "#4fc3a1"),
-    ("Logement", "expense", "🏠", "#c9a26b"),
-    ("Famille", "expense", "👪", "#f2c14e"),
-    ("Projets", "expense", "🛠️", "#6bc96b"),
-    ("Autres dépenses", "expense", "•", "#8a8f98"),
-    ("Clients", "income", "💼", "#3ecf8e"),
-    ("Salaire", "income", "💰", "#2fb67c"),
-    ("Famille", "income", "🤝", "#7fd1ae"),
-    ("Autres revenus", "income", "➕", "#9ad9bd"),
+    ("Nourriture", "expense", "food", "#ef8a5b"),
+    ("Transport", "expense", "taxi", "#5b9def"),
+    ("Abonnements", "expense", "subscriptions", "#9b7bef"),
+    ("Loisirs", "expense", "leisure", "#ef5bb0"),
+    ("Santé", "expense", "health", "#4fc3a1"),
+    ("Logement", "expense", "home", "#c9a26b"),
+    ("Famille", "expense", "family", "#f2c14e"),
+    ("Projets", "expense", "projects", "#6bc96b"),
+    ("Autres dépenses", "expense", "other", "#8a8f98"),
+    ("Clients", "income", "briefcase", "#3ecf8e"),
+    ("Salaire", "income", "salary", "#2fb67c"),
+    ("Famille", "income", "gift", "#7fd1ae"),
+    ("Autres revenus", "income", "coins", "#9ad9bd"),
 ]
+
+# Anciennes versions : icônes stockées en emoji → clés du jeu d'icônes SVG.
+LEGACY_ICONS = {
+    "🍽️": "food", "🍽": "food", "🚕": "taxi", "🚗": "car", "📱": "subscriptions", "🎉": "leisure",
+    "💊": "health", "🏠": "home", "👪": "family", "🛠️": "projects", "🛠": "projects", "•": "other",
+    "💼": "briefcase", "💰": "salary", "🤝": "gift", "➕": "coins", "🎓": "education", "✈️": "plane",
+    "✈": "plane", "💍": "diamond", "🛡️": "shield", "🛡": "shield", "💻": "laptop", "🎯": "target",
+}
+
+
+def migrate_icons(db: Session) -> None:
+    changed = False
+    for model in (Category, Vault):
+        for obj in db.scalars(select(model).where(model.icon.in_(list(LEGACY_ICONS)))):
+            obj.icon = LEGACY_ICONS[obj.icon]
+            changed = True
+    if changed:
+        db.commit()
 
 
 def seed(db: Session) -> None:
+    migrate_icons(db)
     if db.scalar(select(func.count(Category.id))):
         return
     for name, kind, icon, color in DEFAULT_CATEGORIES:

@@ -85,3 +85,19 @@ def test_transfer_validation(client):
     r = client.post("/api/transactions", json={"date": "2026-01-01", "amount": 1, "type": "transfer", "pocket_id": om["id"]})
     assert r.status_code == 422
     assert client.post("/api/transactions", json={"date": "2026-01-01", "amount": 1, "type": "expense", "pocket_id": om["id"], "category_id": _cat(client, "Clients", "income")}).status_code == 422
+
+
+def test_legacy_emoji_icons_are_migrated(client):
+    from app.db import SessionLocal
+    from app.logic import migrate_icons
+    from app.models import Category, Vault
+
+    cats = {c["name"]: c for c in client.get("/api/categories").json()}
+    assert cats["Nourriture"]["icon"] == "food"
+    with SessionLocal() as db:
+        db.get(Category, cats["Nourriture"]["id"]).icon = "🍽️"
+        db.add(Vault(name="Maison", icon="🏠", target_amount=1000))
+        db.commit()
+        migrate_icons(db)
+        assert db.get(Category, cats["Nourriture"]["id"]).icon == "food"
+        assert db.query(Vault).one().icon == "home"

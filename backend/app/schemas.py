@@ -48,7 +48,7 @@ class PocketOut(ORM):
 class CategoryIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     kind: CategoryKind = "expense"
-    icon: str = "•"
+    icon: str = Field(default="other", max_length=24)
     color: str = "#8a8f98"
 
 
@@ -99,7 +99,7 @@ class TransactionPage(BaseModel):
 # ---------- Coffres ----------
 class VaultIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    icon: str = "🎯"
+    icon: str = Field(default="target", max_length=24)
     color: str = "#f5b041"
     target_amount: int = Field(gt=0)
     target_date: Date | None = None

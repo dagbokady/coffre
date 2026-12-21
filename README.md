@@ -1,4 +1,4 @@
-# Coffre
+# Finanza
 
 Une app personnelle pour gérer ton argent poche par poche. C'est une PWA : elle s'installe sur le téléphone depuis le navigateur, sans passer par un store.
 
@@ -40,6 +40,14 @@ Pour utiliser PostgreSQL en dev :
 ```bash
 DATABASE_URL=postgresql://coffre:coffre@localhost:5432/coffre uv run uvicorn app.main:app --reload
 ```
+
+Données de démo (environ 3 mois d'utilisation fictive, API lancée et base vide) :
+
+```bash
+cd backend && uv run python scripts/demo_seed.py
+```
+
+Le script refuse de tourner si la base contient déjà des poches. Pour repartir de zéro, arrête l'API, supprime `backend/coffre.db`, puis relance l'API.
 
 Tests :
 
