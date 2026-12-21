@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useApi, type Projections as P, type Vault } from "../api";
 import { Icon, IconBadge } from "../components/Icon";
-import { CountUp, Empty, PageHeader, rise } from "../components/ui";
+import { ErrorState, PageSkeleton, CountUp, Empty, PageHeader, rise } from "../components/ui";
 import { dateLabel, fcfa, short, signed } from "../format";
 import { useMoney } from "../privacy";
 
@@ -45,11 +45,17 @@ function Chart({ data }: { data: P }) {
 
 export default function Projections() {
   const { fcfa, short, hidden } = useMoney();
-  const { data } = useApi<P>("/projections");
+  const { data, error, reload } = useApi<P>("/projections");
   const { data: vaults } = useApi<Vault[]>("/vaults");
   const [selected, setSelected] = useState(0);
 
-  if (!data) return <div className="loading">Chargement…</div>;
+  if (!data)
+    return (
+      <>
+        <PageHeader title="Projections" back="/" />
+        {error ? <ErrorState message={error} onRetry={reload} /> : <PageSkeleton rows={3} />}
+      </>
+    );
 
   if (data.averages.income === 0 && data.averages.expense === 0) {
     return (

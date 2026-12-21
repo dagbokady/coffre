@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { getToken, mutate, setToken, useApi, type Category, type Health, type Pocket, type PocketKind, type Snapshot } from "../api";
 import { CATEGORY_ICONS, Icon, IconBadge, resolveIcon } from "../components/Icon";
-import { AmountField, Chips, CountUp, PageHeader, rise, Segmented, Sheet, useToast } from "../components/ui";
+import { ErrorState, PageSkeleton, AmountField, Chips, CountUp, PageHeader, rise, Segmented, Sheet, useToast } from "../components/ui";
 import { currentMonth, fcfa, initials, monthLabel, parseAmount, POCKET_KINDS, short } from "../format";
 import { useMoney } from "../privacy";
 
@@ -228,6 +228,8 @@ export default function Profile() {
     <>
       <PageHeader title="Profil" back="/" />
 
+      {!pockets.data && pockets.error && <ErrorState message={pockets.error} onRetry={() => (pockets.reload(), current.reload(), snapshots.reload(), categories.reload())} />}
+      {!pockets.data && !pockets.error && <PageSkeleton />}
       {current.data && <HealthFocus h={current.data} />}
 
       {!!snapshots.data?.length && (

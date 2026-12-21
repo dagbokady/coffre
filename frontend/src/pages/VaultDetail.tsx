@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { mutate, useApi, useRefs, type Allocation, type Projections, type Vault } from "../api";
 import { Icon } from "../components/Icon";
-import { AmountField, Chips, CountUp, Empty, PageHeader, rise, Segmented, Sheet, useToast } from "../components/ui";
+import { ErrorState, PageSkeleton, AmountField, Chips, CountUp, Empty, PageHeader, rise, Segmented, Sheet, useToast } from "../components/ui";
 import { dateLabel, fcfa, initials, parseAmount, pct, VAULT_STATUS } from "../format";
 import { VaultForm } from "./Vaults";
 import { useMoney } from "../privacy";
@@ -117,7 +117,7 @@ export default function VaultDetail() {
   const { fcfa, hidden } = useMoney();
   const { id } = useParams();
   const nav = useNavigate();
-  const { data: v, error } = useApi<Vault>(`/vaults/${id}`);
+  const { data: v, error, reload } = useApi<Vault>(`/vaults/${id}`);
   const { data: allocs } = useApi<Allocation[]>(`/vaults/${id}/allocations`);
   const { data: proj } = useApi<Projections>("/projections");
   const { pocketById } = useRefs();
@@ -125,8 +125,27 @@ export default function VaultDetail() {
   const [editing, setEditing] = useState(false);
   const toast = useToast();
 
-  if (error) return <Empty icon="search" title="Coffre introuvable" />;
-  if (!v) return <div className="loading">Chargement…</div>;
+  if (!v) {
+    const missing = !!error && /introuvable|not found/i.test(error);
+    return (
+      <>
+        <PageHeader title="Coffre" back="/coffres" />
+        {missing ? (
+          <Empty icon="search" title="Coffre introuvable">
+            Il a peut-être été supprimé.
+            <br />
+            <button className="btn ghost" onClick={() => nav("/coffres")}>
+              Voir mes coffres
+            </button>
+          </Empty>
+        ) : error ? (
+          <ErrorState message={error} onRetry={reload} />
+        ) : (
+          <PageSkeleton rows={3} />
+        )}
+      </>
+    );
+  }
 
   const st = VAULT_STATUS[v.status];
   const remaining = Math.max(v.target_amount - v.current, 0);

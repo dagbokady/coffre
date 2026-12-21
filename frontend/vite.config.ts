@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg", "apple-touch-icon.png"],
       manifest: {
-        name: "Coffre",
-        short_name: "Coffre",
+        name: "Finanza",
+        short_name: "Finanza",
         description: "Ton argent, poche par poche.",
         lang: "fr",
         start_url: "/",

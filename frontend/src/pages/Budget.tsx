@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { mutate, useApi, useRefs, type Budget as BudgetT, type MonthSummary } from "../api";
 import { Icon } from "../components/Icon";
-import { CountUp, Empty, Gauge, PageHeader, rise, Sheet, useToast } from "../components/ui";
+import { ErrorState, PageSkeleton, CountUp, Empty, Gauge, PageHeader, rise, Sheet, useToast } from "../components/ui";
 import { currentMonth, fcfa, monthLabel, parseAmount, pct, shiftMonth, short } from "../format";
 import { useMoney } from "../privacy";
 
@@ -74,7 +74,7 @@ function BudgetEditor({ open, onClose, month, budget, onSaved }: { open: boolean
 export default function Budget() {
   const { fcfa, short, hidden } = useMoney();
   const [month, setMonth] = useState(currentMonth());
-  const { data } = useApi<BudgetT>(`/budgets/${month}`);
+  const { data, error, reload } = useApi<BudgetT>(`/budgets/${month}`);
   const { categoryById } = useRefs();
   const [editing, setEditing] = useState(false);
   const toast = useToast();
@@ -120,6 +120,8 @@ export default function Budget() {
         </button>
       </div>
 
+      {!data && (error ? <ErrorState message={error} onRetry={reload} /> : <PageSkeleton />)}
+
       {data && data.envelopes.length === 0 && (
         <Empty icon="envelope" title="Pas encore de budget ce mois-ci">
           Répartis ton mois en enveloppes : transport, nourriture… Chaque dépense vide l'enveloppe correspondante.
@@ -146,12 +148,12 @@ export default function Budget() {
                 </span>
               )}
             </div>
-            <div className="focus-amount" style={left < 0 ? { color: "#ff9a87" } : undefined}>
+            <div className="focus-amount" style={left < 0 ? { color: "var(--bad)" } : undefined}>
               {hidden ? "••••••" : <CountUp value={left} />}
               <span className="focus-currency">FCFA</span>
             </div>
             <div className="focus-bar" role="meter" aria-label="Budget utilisé" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}>
-              <i style={{ width: `${Math.min(ratio, 1) * 100}%`, background: ratio > 1 ? "#ff9a87" : undefined }} />
+              <i style={{ width: `${Math.min(ratio, 1) * 100}%`, background: ratio > 1 ? "var(--bad)" : undefined }} />
               {/* trait corail : où on devrait en être à cette date du mois */}
               {isCurrent && <b style={{ left: `${elapsed * 100}%` }} title="Part du mois écoulée" />}
             </div>

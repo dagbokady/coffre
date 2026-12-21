@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { api, setToken, type TxType } from "./api";
+import { BrandLogo } from "./components/Art";
 import { Icon } from "./components/Icon";
 import { TransactionForm } from "./components/TransactionForm";
 import { useToast } from "./components/ui";
@@ -34,8 +35,8 @@ function Login({ onDone }: { onDone: () => void }) {
   }
   return (
     <div className="login">
-      <Icon name="safe" size={72} />
-      <h1>Coffre</h1>
+      <BrandLogo size={72} />
+      <h1>Finanza</h1>
       <form onSubmit={submit} className="form">
         <input type="password" autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder="Code d'accès" />
         {error && <div className="callout bad">{error}</div>}
@@ -44,6 +45,13 @@ function Login({ onDone }: { onDone: () => void }) {
     </div>
   );
 }
+
+/** Menu du bouton + : de bas en haut, l'action la plus fréquente au plus près du pouce. */
+const FAB_ACTIONS: { type: TxType; label: string; icon: string }[] = [
+  { type: "transfer", label: "Nouveau transfert", icon: "ui-swap" },
+  { type: "income", label: "Nouvelle entrée", icon: "ui-in" },
+  { type: "expense", label: "Nouvelle dépense", icon: "ui-out" },
+];
 
 export default function App() {
   const [locked, setLocked] = useState(false);
@@ -57,6 +65,7 @@ export default function App() {
     return () => window.removeEventListener("coffre:unauthorized", onUnauthorized);
   }, []);
 
+  const [fabOpen, setFabOpen] = useState(false);
   useEffect(() => {
     const onAdd = (e: Event) => setAdding((e as CustomEvent<TxType>).detail ?? "expense");
     window.addEventListener("coffre:add", onAdd);
@@ -65,6 +74,7 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    setFabOpen(false);
   }, [pathname]);
 
   if (locked) return <Login onDone={() => location.reload()} />;
@@ -86,9 +96,32 @@ export default function App() {
         </Routes>
       </main>
 
+      {showFab && fabOpen && (
+        <div className="fab-backdrop" onClick={() => setFabOpen(false)}>
+          <div className="fab-menu" role="menu" onClick={(e) => e.stopPropagation()}>
+            {FAB_ACTIONS.map((a, i) => (
+              <button
+                key={a.type}
+                role="menuitem"
+                className={`fab-item q-${a.type}`}
+                style={{ "--i": FAB_ACTIONS.length - 1 - i } as React.CSSProperties}
+                onClick={() => {
+                  setFabOpen(false);
+                  setAdding(a.type);
+                }}
+              >
+                <span>{a.label}</span>
+                <span className="quick-disc">
+                  <Icon name={a.icon} size={20} />
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {showFab && (
-        <button className="fab" onClick={() => setAdding("expense")} aria-label="Nouvelle transaction">
-          +
+        <button className={`fab ${fabOpen ? "open" : ""}`} onClick={() => setFabOpen(!fabOpen)} aria-label={fabOpen ? "Fermer le menu" : "Nouvelle opération"} aria-expanded={fabOpen}>
+          <Icon name="ui-plus" size={26} />
         </button>
       )}
 

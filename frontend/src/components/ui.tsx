@@ -156,14 +156,59 @@ export function CountUp({ value }: { value: number }) {
   return <span className="count-up">{new Intl.NumberFormat("fr-FR").format(shown)}</span>;
 }
 
+/** État vide : icône dans un disque doux, titre, explication et action éventuelle. */
 export function Empty({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
   return (
     <div className="empty">
       <div className="empty-icon">
-        <Icon name={icon} size={56} />
+        <Icon name={icon} size={40} />
       </div>
       <div className="empty-title">{title}</div>
       {children && <div className="empty-body">{children}</div>}
+    </div>
+  );
+}
+
+/** Échec de chargement : message clair et bouton pour réessayer. */
+export function ErrorState({ message, onRetry }: { message?: string; onRetry: () => void }) {
+  return (
+    <div className="empty is-error" role="alert">
+      <div className="empty-icon">
+        <Icon name="alert" size={40} />
+      </div>
+      <div className="empty-title">Impossible de charger les données</div>
+      <div className="empty-body">
+        {message && message !== "Failed to fetch" ? message : "Vérifie ta connexion internet, puis réessaie."}
+        <br />
+        <button className="btn ghost" onClick={onRetry}>
+          Réessayer
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Squelette de page pendant le premier chargement : reprend la forme de l'écran
+ * (carte principale puis liste) pour éviter tout saut de mise en page.
+ */
+export function PageSkeleton({ hero = true, rows = 4 }: { hero?: boolean; rows?: number }) {
+  return (
+    <div className="skeleton" aria-busy="true" aria-label="Chargement">
+      {hero && <i style={{ height: 168, borderRadius: 22, marginTop: 4 }} />}
+      <i style={{ width: 140, height: 18, marginTop: 28 }} />
+      <div className="sk-card">
+        {Array.from({ length: rows }, (_, k) => (
+          <div key={k} className="sk-row">
+            <i style={{ width: 44, height: 44, borderRadius: 14 }} />
+            <span>
+              <i style={{ width: `${60 - (k % 3) * 10}%`, height: 14 }} />
+              <i style={{ width: "38%", height: 12, marginTop: 6 }} />
+            </span>
+            <i style={{ width: 72, height: 14 }} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

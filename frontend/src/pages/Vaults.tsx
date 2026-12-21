@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { mutate, useApi, type Vault } from "../api";
 import { Icon, VAULT_ICONS } from "../components/Icon";
-import { AmountField, CountUp, Empty, PageHeader, Progress, rise, Sheet, useToast } from "../components/ui";
+import { ErrorState, PageSkeleton, AmountField, CountUp, Empty, PageHeader, Progress, rise, Sheet, useToast } from "../components/ui";
 import { dateLabel, fcfa, parseAmount, pct, short, VAULT_STATUS } from "../format";
 import { useMoney } from "../privacy";
 
@@ -99,7 +99,7 @@ export function VaultForm({ open, onClose, vault, onSaved }: { open: boolean; on
 
 export default function Vaults() {
   const { fcfa, short, hidden } = useMoney();
-  const { data } = useApi<Vault[]>("/vaults");
+  const { data, error, reload } = useApi<Vault[]>("/vaults");
   const [creating, setCreating] = useState(false);
   const toast = useToast();
 
@@ -144,6 +144,8 @@ export default function Vaults() {
           </div>
         </section>
       )}
+
+      {!data && (error ? <ErrorState message={error} onRetry={reload} /> : <PageSkeleton rows={3} />)}
 
       {data?.length === 0 && (
         <Empty icon="target" title="Aucun coffre">
