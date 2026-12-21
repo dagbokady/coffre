@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useApi, type Projections as P, type Vault } from "../api";
 import { Icon, IconBadge } from "../components/Icon";
-import { Empty, PageHeader } from "../components/ui";
+import { CountUp, Empty, PageHeader, rise } from "../components/ui";
 import { dateLabel, fcfa, short, signed } from "../format";
 import { useMoney } from "../privacy";
 
@@ -44,7 +44,7 @@ function Chart({ data }: { data: P }) {
 }
 
 export default function Projections() {
-  const { fcfa, short } = useMoney();
+  const { fcfa, short, hidden } = useMoney();
   const { data } = useApi<P>("/projections");
   const { data: vaults } = useApi<Vault[]>("/vaults");
   const [selected, setSelected] = useState(0);
@@ -68,11 +68,31 @@ export default function Projections() {
   return (
     <>
       <PageHeader title="Projections" back="/" />
-      <p className="muted small">
-        Basé sur la {data.averages.basis} : {fcfa(data.averages.income)} de revenus et {fcfa(data.averages.expense)} de dépenses par mois.
-      </p>
 
-      <div className="card">
+      {/* Carte focale : où mène le scénario choisi dans 6 mois */}
+      <section className="focus-card rise" style={rise(0)} aria-label="Patrimoine dans 6 mois">
+        <div className="focus-top">
+          <div className="focus-label">Patrimoine à 6 mois</div>
+          <span className="focus-pill">{s.label}</span>
+        </div>
+        <div className="focus-amount">
+          {hidden ? "••••••" : <CountUp value={s.net_worth["6"]} />}
+          <span className="focus-currency">FCFA</span>
+        </div>
+        <div className="focus-foot three">
+          {HORIZONS.map((h) => (
+            <div key={h}>
+              <span className="focus-key">Dans {h} mois</span>
+              <b>{short(s.net_worth[h])}</b>
+            </div>
+          ))}
+        </div>
+        <div className="focus-note">
+          Basé sur la {data.averages.basis} : {fcfa(data.averages.income)} d'entrées et {fcfa(data.averages.expense)} de dépenses par mois.
+        </div>
+      </section>
+
+      <div className="card rise" style={{ ...rise(1), marginTop: 14 }}>
         <Chart data={data} />
         <div className="kind-legend">
           <span>
@@ -87,7 +107,7 @@ export default function Projections() {
         </div>
       </div>
 
-      <div className="scenarios">
+      <div className="scenarios rise" style={rise(2)}>
         {data.scenarios.map((sc, i) => (
           <button key={sc.key} className={`card scenario ${i === selected ? "active" : ""}`} onClick={() => setSelected(i)}>
             <div className="scenario-title">{sc.label}</div>

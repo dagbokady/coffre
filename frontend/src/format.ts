@@ -94,3 +94,12 @@ export function parseAmount(raw: string): number {
   const mult = m[2] === "k" ? 1_000 : m[2] === "m" ? 1_000_000 : 1;
   return Math.round(parseFloat(m[1]) * mult);
 }
+
+/** Identifiant visuel d'une poche : ses initiales (« Orange Money » → « OM »). */
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");

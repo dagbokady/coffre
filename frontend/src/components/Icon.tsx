@@ -439,6 +439,7 @@ const UI: Record<string, ReactNode> = {
   "ui-next": <path d="m9 5 7 7-7 7" />,
   "ui-up": <path d="m6 15 6-6 6 6" />,
   "ui-down": <path d="m6 9 6 6 6-6" />,
+  "ui-plus": <path d="M12 5v14M5 12h14" />,
   "ui-out": <path d="M7 17 17 7M9 7h8v8" />,
   "ui-in": <path d="M17 7 7 17m8 0H7V9" />,
   "ui-swap": <path d="M4 9h15m0 0-3.5-3.5M19 9l-3.5 3.5M20 15H5m0 0 3.5-3.5M5 15l3.5 3.5" />,

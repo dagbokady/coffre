@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { mutate, useApi, type Vault } from "../api";
 import { Icon, VAULT_ICONS } from "../components/Icon";
-import { AmountField, Empty, PageHeader, Progress, Sheet, useToast } from "../components/ui";
+import { AmountField, CountUp, Empty, PageHeader, Progress, rise, Sheet, useToast } from "../components/ui";
 import { dateLabel, fcfa, parseAmount, pct, short, VAULT_STATUS } from "../format";
 import { useMoney } from "../privacy";
 
@@ -98,7 +98,7 @@ export function VaultForm({ open, onClose, vault, onSaved }: { open: boolean; on
 }
 
 export default function Vaults() {
-  const { fcfa, short } = useMoney();
+  const { fcfa, short, hidden } = useMoney();
   const { data } = useApi<Vault[]>("/vaults");
   const [creating, setCreating] = useState(false);
   const toast = useToast();
@@ -106,23 +106,43 @@ export default function Vaults() {
   const total = data?.reduce((s, v) => s + v.current, 0) ?? 0;
   const target = data?.reduce((s, v) => s + v.target_amount, 0) ?? 0;
 
+  const progress = target > 0 ? total / target : 0;
+
   return (
     <>
       <PageHeader
         title="Coffres"
         right={
-          <button className="btn primary sm" onClick={() => setCreating(true)}>
-            + Coffre
+          <button className="icon-btn accent" onClick={() => setCreating(true)} aria-label="Nouveau coffre">
+            <Icon name="ui-plus" size={20} />
           </button>
         }
       />
 
       {data && data.length > 0 && (
-        <div className="card">
-          <div className="eyebrow">Total fléché</div>
-          <div className="big-amount">{fcfa(total)}</div>
-          <div className="muted small">sur {fcfa(target)} d'objectifs cumulés</div>
-        </div>
+        <section className="focus-card rise" style={rise(0)} aria-label="Total fléché">
+          <div className="focus-top">
+            <div className="focus-label">Total fléché</div>
+            <span className="focus-pill">{pct(progress)} des objectifs</span>
+          </div>
+          <div className="focus-amount">
+            {hidden ? "••••••" : <CountUp value={total} />}
+            <span className="focus-currency">FCFA</span>
+          </div>
+          <div className="focus-bar" aria-hidden>
+            <i style={{ width: `${Math.min(progress, 1) * 100}%` }} />
+          </div>
+          <div className="focus-foot">
+            <div>
+              <span className="focus-key">Objectifs cumulés</span>
+              <b>{fcfa(target)}</b>
+            </div>
+            <div>
+              <span className="focus-key">Reste à flécher</span>
+              <b>{fcfa(Math.max(target - total, 0))}</b>
+            </div>
+          </div>
+        </section>
       )}
 
       {data?.length === 0 && (
@@ -135,28 +155,29 @@ export default function Vaults() {
         </Empty>
       )}
 
+      {data && data.length > 0 && <h2 className="rise" style={rise(1)}>Mes objectifs</h2>}
       <div className="vault-list">
-        {data?.map((v) => {
+        {data?.map((v, i) => {
           const st = VAULT_STATUS[v.status];
           return (
-            <Link to={`/coffres/${v.id}`} key={v.id} className="card vault-card">
+            <Link to={`/coffres/${v.id}`} key={v.id} className="card vault-card tappable rise" style={{ ...rise(i + 2), "--pc": v.color } as React.CSSProperties}>
               <div className="vault-top">
-                <span className="vault-icon" style={{ background: `${v.color}22` }}>
-                  <Icon name={v.icon} size={26} />
+                <span className="mark">
+                  <Icon name={v.icon} size={22} />
                 </span>
                 <span className="row-main">
                   <b>{v.name}</b>
-                  <small className="muted">
-                    {short(v.current)} / {short(v.target_amount)} FCFA
-                  </small>
+                  <small>{v.status === "atteint" ? "Objectif atteint" : v.estimated_date ? `Estimé ${dateLabel(v.estimated_date, { month: "short", year: "numeric" })}` : "Pas encore de rythme"}</small>
                 </span>
                 <span className={`badge ${st.tone}`}>{st.label}</span>
               </div>
-              <Progress value={v.progress} color={v.color} marker={v.monthly_target ? v.expected_now / v.target_amount : undefined} />
-              <div className="spread small muted">
-                <span>{pct(v.progress)}</span>
-                <span>{v.status === "atteint" ? "Objectif atteint" : v.estimated_date ? `Estimé : ${dateLabel(v.estimated_date, { month: "short", year: "numeric" })}` : "Pas encore de rythme"}</span>
+              <div className="vault-figures">
+                <b>{fcfa(v.current)}</b>
+                <span>
+                  sur {short(v.target_amount)} · <b>{pct(v.progress)}</b>
+                </span>
               </div>
+              <Progress value={v.progress} color={v.color} marker={v.monthly_target ? v.expected_now / v.target_amount : undefined} />
             </Link>
           );
         })}

@@ -1,8 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { short } from "../format";
 import { Icon } from "./Icon";
 import { toggleHidden, useHidden } from "../privacy";
+
+/** Décalage d'apparition des blocs, pour une entrée en cascade (classe « rise »). */
+export const rise = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   useEffect(() => {
@@ -122,6 +125,35 @@ export function Donut({ slices, size = 140, center, active }: { slices: Slice[];
       <div className="donut-center">{center}</div>
     </div>
   );
+}
+
+/**
+ * Montant qui s'anime vers sa nouvelle valeur (≈ 0,8 s, ralenti en fin de course).
+ * Désactivé si l'utilisateur a demandé à réduire les animations.
+ */
+export function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(0);
+  useEffect(() => {
+    const start = from.current;
+    from.current = value;
+    if (start === value || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(value);
+      return;
+    }
+    const t0 = performance.now();
+    const D = 800;
+    let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min((t - t0) / D, 1);
+      const eased = 1 - Math.pow(1 - k, 3);
+      setShown(Math.round(start + (value - start) * eased));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <span className="count-up">{new Intl.NumberFormat("fr-FR").format(shown)}</span>;
 }
 
 export function Empty({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {

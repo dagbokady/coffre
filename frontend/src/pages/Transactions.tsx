@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useApi, useRefs, type Transaction, type TransactionPage } from "../api";
 import { Icon, IconBadge } from "../components/Icon";
 import { TransactionForm } from "../components/TransactionForm";
-import { Donut, Empty, PageHeader, useToast } from "../components/ui";
+import { Donut, Empty, PageHeader, rise, useToast } from "../components/ui";
 import { currentMonth, dayHeader, monthBounds, monthLabel, pct, shiftMonth } from "../format";
 import { useMoney } from "../privacy";
 
@@ -77,7 +77,7 @@ export default function Transactions() {
       </div>
 
       {slices.length > 0 && (
-        <div className="card chart-card">
+        <div className="card chart-card rise" style={rise(0)}>
           <Donut
             slices={slices}
             active={category ? Number(category) : undefined}
@@ -111,7 +111,7 @@ export default function Transactions() {
       )}
 
       {pockets.length > 1 && (
-        <div className="filter-row" aria-label="Filtrer par poche">
+        <div className="filter-row rise" style={rise(1)} aria-label="Filtrer par poche">
           <button className={`chip ${!pocket ? "active" : ""}`} onClick={() => setFilter("pocket", "")}>
             Toutes
           </button>
@@ -144,11 +144,11 @@ export default function Transactions() {
         ))}
 
       <div className={`tx-list ${loading ? "is-loading" : ""}`} aria-busy={loading}>
-        {groups.map(([day, items]) => {
+        {groups.map(([day, items], gi) => {
           const label = dayHeader(day);
           const recent = label === "Aujourd'hui" || label === "Hier";
           return (
-            <section key={day} className="day-group">
+            <section key={day} className="day-group rise" style={rise(Math.min(gi + 2, 8))}>
               <h3 className={`day-head ${recent ? "" : "past"}`}>
                 <span>{label}</span>
                 <small>

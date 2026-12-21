@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { getToken, mutate, setToken, useApi, type Category, type Health, type Pocket, type PocketKind, type Snapshot } from "../api";
 import { CATEGORY_ICONS, Icon, IconBadge, resolveIcon } from "../components/Icon";
-import { AmountField, Chips, PageHeader, Segmented, Sheet, useToast } from "../components/ui";
-import { currentMonth, fcfa, monthLabel, parseAmount, pct, POCKET_KINDS, short } from "../format";
+import { AmountField, Chips, CountUp, PageHeader, rise, Segmented, Sheet, useToast } from "../components/ui";
+import { currentMonth, fcfa, initials, monthLabel, parseAmount, POCKET_KINDS, short } from "../format";
 import { useMoney } from "../privacy";
 
 const COLORS = ["#4f7cff", "#ff7a00", "#3ecf8e", "#e8b84a", "#9b7bef", "#ef5bb0", "#5bc8ef", "#8a8f98"];
@@ -151,35 +151,49 @@ function CategoryForm({ open, onClose, category, onDone }: { open: boolean; onCl
   );
 }
 
-function HealthCard({ h, title }: { h: { score: number; health: string; income: number; expense: number; net: number; savings_rate?: number; breakdown?: Health["breakdown"] }; title: string }) {
-  const { fcfa, short } = useMoney();
+const HEALTH_LABEL: Record<string, { label: string; tone: string }> = {
+  vert: { label: "Bonne santé", tone: "good" },
+  orange: { label: "À surveiller", tone: "warn" },
+  rouge: { label: "En difficulté", tone: "bad" },
+};
+
+/** Carte focale du mois en cours : le score de santé financière. */
+function HealthFocus({ h }: { h: Health }) {
+  const { short } = useMoney();
+  const st = HEALTH_LABEL[h.health] ?? HEALTH_LABEL.orange;
   return (
-    <div className={`card health-card ${h.health}`}>
-      <div className="spread">
-        <b>{title}</b>
-        <span className={`health-pill ${h.health}`}>{h.score}/100</span>
+    <section className="focus-card rise" style={rise(0)} aria-label="Santé financière du mois">
+      <div className="focus-top">
+        <div className="focus-label">Santé · {monthLabel(currentMonth())}</div>
+        <span className={`focus-pill ${st.tone}`}>{st.label}</span>
       </div>
-      <div className="stats3 compact">
+      <div className="focus-amount">
+        <CountUp value={h.score} />
+        <span className="focus-currency">/ 100</span>
+      </div>
+      <div className="focus-bar" aria-hidden>
+        <i style={{ width: `${h.score}%` }} />
+      </div>
+      <div className="focus-foot three">
         <div>
-          <div className="eyebrow">Revenus</div>
-          <b className="good">{short(h.income)}</b>
+          <span className="focus-key">Entrées</span>
+          <b>{short(h.income)}</b>
         </div>
         <div>
-          <div className="eyebrow">Dépenses</div>
-          <b className="bad">{short(h.expense)}</b>
+          <span className="focus-key">Dépenses</span>
+          <b>{short(h.expense)}</b>
         </div>
         <div>
-          <div className="eyebrow">Épargne</div>
-          <b className={h.net >= 0 ? "good" : "bad"}>{short(h.net)}</b>
+          <span className="focus-key">Épargne</span>
+          <b>{short(h.net)}</b>
         </div>
       </div>
       {h.breakdown && (
-        <div className="muted small">
+        <div className="focus-note">
           Épargne {h.breakdown.epargne}/60 · Budget {h.breakdown.budget}/20 · Coffres {h.breakdown.coffres}/20
-          {h.savings_rate !== undefined && h.income > 0 && ` · taux ${pct(h.savings_rate)}`}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -214,19 +228,35 @@ export default function Profile() {
     <>
       <PageHeader title="Profil" back="/" />
 
-      <section>
-        <h2>Récap mensuel</h2>
-        {current.data && <HealthCard h={current.data} title={`${monthLabel(currentMonth())} (en cours)`} />}
-        {snapshots.data?.map((s) => (
-          <HealthCard key={s.month} h={{ ...s, savings_rate: s.details.savings_rate, breakdown: s.details.breakdown }} title={`${monthLabel(s.month)} · patrimoine ${short(s.net_worth)}`} />
-        ))}
-        <p className="muted small">
-          Score : 60 pts pour le taux d'épargne (plein à 30 %), 20 pts pour les enveloppes respectées, 20 pts pour les coffres dans les temps. Vert = tu as
-          épargné au moins 10 % de tes revenus, rouge = tu as dépensé plus que tu n'as gagné.
-        </p>
-      </section>
+      {current.data && <HealthFocus h={current.data} />}
 
-      <section id="poches">
+      {!!snapshots.data?.length && (
+        <section className="rise" style={rise(1)}>
+          <h2>Mois précédents</h2>
+          <div className="card list">
+            {snapshots.data.map((s) => {
+              const st = HEALTH_LABEL[s.health] ?? HEALTH_LABEL.orange;
+              return (
+                <div className="row" key={s.month}>
+                  <span className={`score-mark ${st.tone}`}>{s.score}</span>
+                  <span className="row-main">
+                    <b>{monthLabel(s.month)}</b>
+                    <small>
+                      Épargne {short(s.net)} · patrimoine {short(s.net_worth)}
+                    </small>
+                  </span>
+                  <span className={`badge ${st.tone === "warn" ? "muted" : st.tone}`}>{st.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      <p className="muted small rise" style={{ ...rise(2), marginTop: 12 }}>
+        Score : 60 pts pour le taux d'épargne (plein à 30 %), 20 pts pour les enveloppes respectées, 20 pts pour les coffres dans les temps.
+      </p>
+
+      <section id="poches" className="rise" style={rise(3)}>
         <div className="section-head">
           <h2>Poches</h2>
           <button className="link-btn" onClick={() => setPocketEdit(null)}>
@@ -236,8 +266,8 @@ export default function Profile() {
         <div className="card list">
           {pockets.data?.length === 0 && <p className="muted small pad">Aucune poche. Ajoute ton cash, ton Orange Money, ton compte bancaire…</p>}
           {pockets.data?.map((p) => (
-            <button className="row" key={p.id} onClick={() => setPocketEdit(p)}>
-              <IconBadge name={POCKET_KINDS[p.kind].icon} color={p.color} />
+            <button className="row" key={p.id} onClick={() => setPocketEdit(p)} style={{ "--pc": p.color } as React.CSSProperties}>
+              <span className="mark">{initials(p.name)}</span>
               <span className="row-main">
                 <b>{p.name}</b>
                 <small className="muted">{POCKET_KINDS[p.kind].label}</small>

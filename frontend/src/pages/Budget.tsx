@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { mutate, useApi, useRefs, type Budget as BudgetT, type MonthSummary } from "../api";
 import { Icon } from "../components/Icon";
-import { Empty, Gauge, PageHeader, Sheet, useToast } from "../components/ui";
+import { CountUp, Empty, Gauge, PageHeader, rise, Sheet, useToast } from "../components/ui";
 import { currentMonth, fcfa, monthLabel, parseAmount, pct, shiftMonth, short } from "../format";
 import { useMoney } from "../privacy";
 
@@ -72,7 +72,7 @@ function BudgetEditor({ open, onClose, month, budget, onSaved }: { open: boolean
 }
 
 export default function Budget() {
-  const { fcfa, short } = useMoney();
+  const { fcfa, short, hidden } = useMoney();
   const [month, setMonth] = useState(currentMonth());
   const { data } = useApi<BudgetT>(`/budgets/${month}`);
   const { categoryById } = useRefs();
@@ -96,25 +96,27 @@ export default function Budget() {
   const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const elapsed = today.getDate() / daysInMonth;
 
+  const left = data ? data.total_allocated - data.total_spent : 0;
+
   return (
     <>
       <PageHeader
         title="Budget"
         right={
           data && data.envelopes.length > 0 ? (
-            <button className="btn ghost sm" onClick={() => setEditing(true)}>
-              Modifier
+            <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Modifier le budget">
+              <Icon name="ui-edit" size={20} />
             </button>
           ) : null
         }
       />
       <div className="month-nav">
         <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mois précédent">
-          <Icon name="ui-back" size={20} />
+          <Icon name="ui-back" size={18} />
         </button>
         <b>{monthLabel(month)}</b>
         <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Mois suivant">
-          <Icon name="ui-next" size={20} />
+          <Icon name="ui-next" size={18} />
         </button>
       </div>
 
@@ -134,50 +136,70 @@ export default function Budget() {
 
       {data && data.envelopes.length > 0 && (
         <>
-          <div className="card budget-total">
-            <div className="spread">
+          {/* Carte focale : ce qu'il reste à dépenser */}
+          <section className="focus-card rise" style={rise(0)} aria-label="Reste à dépenser">
+            <div className="focus-top">
+              <div className="focus-label">Reste à dépenser</div>
+              {isCurrent && (
+                <span className={`focus-pill ${ratio > elapsed + 0.1 ? "warn" : ratio < elapsed - 0.1 ? "good" : ""}`}>
+                  {ratio > elapsed + 0.1 ? "Rythme rapide" : ratio < elapsed - 0.1 ? "Bien maîtrisé" : "Dans le rythme"}
+                </span>
+              )}
+            </div>
+            <div className="focus-amount" style={left < 0 ? { color: "#ff9a87" } : undefined}>
+              {hidden ? "••••••" : <CountUp value={left} />}
+              <span className="focus-currency">FCFA</span>
+            </div>
+            <div className="focus-bar" role="meter" aria-label="Budget utilisé" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}>
+              <i style={{ width: `${Math.min(ratio, 1) * 100}%`, background: ratio > 1 ? "#ff9a87" : undefined }} />
+              {/* trait corail : où on devrait en être à cette date du mois */}
+              {isCurrent && <b style={{ left: `${elapsed * 100}%` }} title="Part du mois écoulée" />}
+            </div>
+            <div className="focus-foot">
               <div>
-                <div className="eyebrow">Reste à dépenser</div>
-                <div className={`big-amount ${data.total_allocated - data.total_spent < 0 ? "bad" : ""}`}>{fcfa(data.total_allocated - data.total_spent)}</div>
+                <span className="focus-key">Dépensé · {pct(ratio)}</span>
+                <b>{fcfa(data.total_spent)}</b>
               </div>
-              <div className="right">
-                <div className="muted small">{fcfa(data.total_spent)} dépensés</div>
-                <div className="muted small">sur {fcfa(data.total_allocated)}</div>
+              <div>
+                <span className="focus-key">{isCurrent ? `Mois écoulé · ${pct(elapsed)}` : "Budget du mois"}</span>
+                <b>{fcfa(data.total_allocated)}</b>
               </div>
             </div>
-            <Gauge ratio={ratio} />
-            {isCurrent && (
-              <div className="muted small">
-                {pct(ratio)} du budget utilisé · {pct(elapsed)} du mois écoulé{" "}
-                {ratio > elapsed + 0.1 ? "— tu dépenses plus vite que prévu" : ratio < elapsed - 0.1 ? "— bien maîtrisé" : ""}
-              </div>
-            )}
-          </div>
+          </section>
 
-          <div className="envelopes">
-            {data.envelopes.map((e) => {
-              const c = categoryById(e.category_id);
-              return (
-                <div className={`card envelope ${e.level}`} key={e.category_id}>
-                  <div className="spread">
-                    <b className="chip-icon">
+          <section className="rise" style={rise(1)}>
+            <h2>Enveloppes</h2>
+            <div className="card list envelope-list">
+              {data.envelopes.map((e) => {
+                const c = categoryById(e.category_id);
+                return (
+                  <div className={`envelope-row ${e.level}`} key={e.category_id} style={{ "--pc": c?.color ?? "#8a8f98" } as React.CSSProperties}>
+                    <span className="mark">
                       <Icon name={c?.icon} size={20} />
-                      {c?.name}
-                    </b>
-                    <span className={e.remaining < 0 ? "bad" : ""}>
-                      {e.remaining < 0 ? `−${short(-e.remaining)} dépassé` : `${short(e.remaining)} restant`}
                     </span>
+                    <div className="envelope-main">
+                      <div className="spread">
+                        <b>{c?.name}</b>
+                        <span className={`envelope-left ${e.remaining < 0 ? "bad" : ""}`}>
+                          {e.remaining < 0 ? `${short(-e.remaining)} de trop` : `${short(e.remaining)} restant`}
+                        </span>
+                      </div>
+                      <Gauge ratio={e.ratio} />
+                      <small>
+                        {fcfa(e.spent)} sur {fcfa(e.amount)}
+                      </small>
+                    </div>
                   </div>
-                  <Gauge ratio={e.ratio} />
-                  <div className="spread muted small">
-                    <span>{fcfa(e.spent)} dépensés</span>
-                    <span>sur {fcfa(e.amount)}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {data.unbudgeted_spent > 0 && <div className="callout info">{fcfa(data.unbudgeted_spent)} dépensés dans des catégories sans enveloppe.</div>}
+                );
+              })}
+            </div>
+          </section>
+          {data.unbudgeted_spent > 0 && (
+            <div className="hint-line rise" style={rise(2)}>
+              <Icon name="idea" size={16} />
+              {fcfa(data.unbudgeted_spent)} dépensés dans des catégories sans enveloppe.
+            </div>
+          )}
         </>
       )}
 

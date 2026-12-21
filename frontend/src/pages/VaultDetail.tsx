@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { mutate, useApi, useRefs, type Allocation, type Projections, type Vault } from "../api";
 import { Icon } from "../components/Icon";
-import { AmountField, Chips, Empty, PageHeader, Progress, Segmented, Sheet, useToast } from "../components/ui";
-import { dateLabel, fcfa, parseAmount, pct, VAULT_STATUS } from "../format";
+import { AmountField, Chips, CountUp, Empty, PageHeader, rise, Segmented, Sheet, useToast } from "../components/ui";
+import { dateLabel, fcfa, initials, parseAmount, pct, VAULT_STATUS } from "../format";
 import { VaultForm } from "./Vaults";
 import { useMoney } from "../privacy";
 
@@ -114,7 +114,7 @@ function FundSheet({ open, onClose, vault, onDone }: { open: boolean; onClose: (
 }
 
 export default function VaultDetail() {
-  const { fcfa, short } = useMoney();
+  const { fcfa, hidden } = useMoney();
   const { id } = useParams();
   const nav = useNavigate();
   const { data: v, error } = useApi<Vault>(`/vaults/${id}`);
@@ -146,8 +146,10 @@ export default function VaultDetail() {
     <>
       <PageHeader
         title={
-          <span className="title-icon">
-            <Icon name={v.icon} size={26} />
+          <span className="title-icon" style={{ "--pc": v.color } as React.CSSProperties}>
+            <span className="mark">
+              <Icon name={v.icon} size={22} />
+            </span>
             {v.name}
           </span>
         }
@@ -159,57 +161,75 @@ export default function VaultDetail() {
         }
       />
 
-      <div className="card vault-hero">
-        <div className="spread">
-          <span className={`badge ${st.tone}`}>{st.label}</span>
-          <b>{pct(v.progress)}</b>
+      {/* Carte focale : la progression du coffre */}
+      <section className="focus-card rise" style={rise(0)} aria-label="Progression">
+        <div className="focus-top">
+          <div className="focus-label">Déjà fléché · {pct(v.progress)}</div>
+          <span className={`focus-pill ${st.tone === "good" ? "good" : st.tone === "bad" ? "bad" : ""}`}>{st.label}</span>
         </div>
-        <div className="big-amount">{fcfa(v.current)}</div>
-        <div className="muted small">sur {fcfa(v.target_amount)} · reste {fcfa(remaining)}</div>
-        <Progress value={v.progress} color={v.color} marker={v.monthly_target ? v.expected_now / v.target_amount : undefined} />
-        {v.monthly_target > 0 && v.status !== "atteint" && (
-          <div className="muted small">Le trait marque où tu devrais en être selon ton plan ({fcfa(v.expected_now)}).</div>
-        )}
-        <button className="btn primary big" onClick={() => setFunding(true)}>
-          Alimenter
-        </button>
-      </div>
+        <div className="focus-amount">
+          {hidden ? "••••••" : <CountUp value={v.current} />}
+          <span className="focus-currency">FCFA</span>
+        </div>
+        <div className="focus-bar" aria-hidden>
+          <i style={{ width: `${Math.min(v.progress, 1) * 100}%`, background: v.color }} />
+          {v.monthly_target > 0 && v.status !== "atteint" && <b style={{ left: `${Math.min(v.expected_now / v.target_amount, 1) * 100}%` }} title="Où tu devrais en être" />}
+        </div>
+        <div className="focus-foot">
+          <div>
+            <span className="focus-key">Objectif</span>
+            <b>{fcfa(v.target_amount)}</b>
+          </div>
+          <div>
+            <span className="focus-key">Reste</span>
+            <b>{fcfa(remaining)}</b>
+          </div>
+        </div>
+        {v.monthly_target > 0 && v.status !== "atteint" && <div className="focus-note">Trait corail : où tu devrais en être selon ton plan ({fcfa(v.expected_now)}).</div>}
+      </section>
+      <button className="btn primary big focus-action rise" style={rise(1)} onClick={() => setFunding(true)}>
+        Alimenter le coffre
+      </button>
 
-      <div className="card kv">
-        <div>
-          <span>Plan mensuel</span>
-          <b>{v.monthly_target ? fcfa(v.monthly_target) : "—"}</b>
-        </div>
-        <div>
-          <span>Rythme réel (3 mois)</span>
-          <b>{v.pace ? fcfa(v.pace) : "—"}</b>
-        </div>
-        <div>
-          <span>Date estimée</span>
-          <b>{v.status === "atteint" ? "Atteint" : dateLabel(v.estimated_date, { month: "long", year: "numeric" })}</b>
-        </div>
-        {v.target_date && (
-          <>
-            <div>
-              <span>Date cible</span>
-              <b>{dateLabel(v.target_date, { month: "long", year: "numeric" })}</b>
-            </div>
-            {v.required_monthly && (
+      <section className="rise" style={rise(2)}>
+        <h2>Le plan</h2>
+        <div className="card kv">
+          <div>
+            <span>Plan mensuel</span>
+            <b>{v.monthly_target ? fcfa(v.monthly_target) : "—"}</b>
+          </div>
+          <div>
+            <span>Rythme réel (3 mois)</span>
+            <b>{v.pace ? fcfa(v.pace) : "—"}</b>
+          </div>
+          <div>
+            <span>Date estimée</span>
+            <b>{v.status === "atteint" ? "Atteint" : dateLabel(v.estimated_date, { month: "long", year: "numeric" })}</b>
+          </div>
+          {v.target_date && (
+            <>
               <div>
-                <span>Nécessaire / mois</span>
-                <b className={v.required_monthly > (v.pace || v.monthly_target) ? "bad" : "good"}>{fcfa(v.required_monthly)}</b>
+                <span>Date cible</span>
+                <b>{dateLabel(v.target_date, { month: "long", year: "numeric" })}</b>
               </div>
-            )}
-          </>
-        )}
-      </div>
+              {v.required_monthly && (
+                <div>
+                  <span>Nécessaire / mois</span>
+                  <b className={v.required_monthly > (v.pace || v.monthly_target) ? "bad" : "good"}>{fcfa(v.required_monthly)}</b>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </section>
 
       {Object.keys(v.by_pocket).length > 0 && (
         <section>
           <h2>Où est l'argent</h2>
           <div className="card list">
             {Object.entries(v.by_pocket).map(([pid, amt]) => (
-              <div className="row" key={pid}>
+              <div className="row" key={pid} style={{ "--pc": pocketById(Number(pid))?.color } as React.CSSProperties}>
+                <span className="mark">{initials(pocketById(Number(pid))?.name ?? "?")}</span>
                 <span className="row-main">
                   <b>{pocketById(Number(pid))?.name ?? "Poche"}</b>
                 </span>
